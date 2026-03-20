@@ -1,0 +1,72 @@
+{
+  "plan_id": "plan_composite_failure_ambiguous_method",
+  "mode": "preview",
+  "status": "failed",
+  "started_at": "2026-03-18T10:10:00Z",
+  "finished_at": "2026-03-18T10:10:02Z",
+  "summary": {
+    "total": 2,
+    "succeeded": 0,
+    "failed": 1,
+    "skipped": 1
+  },
+  "operations": [
+    {
+      "id": "op_group_1",
+      "type": "composite",
+      "engine": "composite",
+      "status": "failed",
+      "changed_files": 0,
+      "diff_summary": [],
+      "warnings": [],
+      "children": [
+        {
+          "index": 0,
+          "type": "move_class",
+          "engine": "psi",
+          "status": "succeeded",
+          "changed_files": 3,
+          "diff_summary": [
+            "feature_home/src/main/java/com/example/home/domain/feed/FeedViewModel.kt",
+            "feature_home/src/main/java/com/example/home/ui/HomeFeedFragment.kt",
+            "feature_home/src/main/java/com/example/home/di/HomeModule.kt"
+          ]
+        },
+        {
+          "index": 1,
+          "type": "rename_method",
+          "engine": "psi",
+          "status": "failed",
+          "error": {
+            "code": "SYMBOL_AMBIGUOUS",
+            "message": "Method overload is ambiguous; signature is required.",
+            "details": {
+              "owner_class_fqn": "com.example.home.feed.HomeFeedRepository",
+              "method_name": "loadData"
+            }
+          }
+        }
+      ],
+      "error": {
+        "code": "SYMBOL_AMBIGUOUS",
+        "message": "Composite failed because child operation index=1 failed.",
+        "details": {
+          "child_index": 1,
+          "child_type": "rename_method"
+        }
+      }
+    },
+    {
+      "id": "op2",
+      "type": "rename_id",
+      "engine": "resource",
+      "status": "skipped",
+      "changed_files": 0,
+      "diff_summary": [],
+      "warnings": [
+        "Skipped due to previous failure with stop_on_error=true."
+      ]
+    }
+  ],
+  "errors": []
+}

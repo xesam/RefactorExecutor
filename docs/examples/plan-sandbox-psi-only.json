@@ -1,0 +1,29 @@
+{
+  "version": "1.0",
+  "plan_id": "plan_sandbox_psi_only",
+  "project": "android-refactor-sandbox",
+  "operations": [
+    {
+      "id": "op1",
+      "type": "move_class",
+      "engine": "psi",
+      "module": "app",
+      "safety_level": "safe",
+      "params": {
+        "class_fqn": "io.github.xesam.android.refactordemo.domain.feed.FeedViewModel",
+        "to_package": "io.github.xesam.android.refactordemo.domain.feed2"
+      }
+    },
+    {
+      "id": "op2",
+      "type": "rename_class",
+      "engine": "psi",
+      "module": "app",
+      "safety_level": "safe",
+      "params": {
+        "class_fqn": "io.github.xesam.android.refactordemo.feed.HomeFeedRepository",
+        "new_name": "HomeFeedRepositoryV2"
+      }
+    }
+  ]
+}

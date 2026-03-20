@@ -1,0 +1,496 @@
+#!/usr/bin/env python3
+"""Unified CLI entry for RefactorExecutor automation and AI skill calls."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import socket
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_ENDPOINT_HOST = "127.0.0.1"
+DEFAULT_ENDPOINT_PORT = 17321
+
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+EXIT_OK = 0
+EXIT_BAD_ARGS = 2
+EXIT_VALIDATION_FAILED = 3
+EXIT_EXECUTION_FAILED = 4
+EXIT_ENV_UNAVAILABLE = 5
+EXIT_INTERNAL = 10
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def emit(
+    ok: bool,
+    command: str,
+    code: str,
+    message: str,
+    data: dict[str, Any] | None = None,
+    details: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "ok": ok,
+        "command": command,
+        "code": code,
+        "message": message,
+        "ts": utc_now(),
+    }
+    if data is not None:
+        payload["data"] = data
+    if details is not None:
+        payload["details"] = details
+    return payload
+
+
+def print_payload(payload: dict[str, Any], fmt: str) -> None:
+    if fmt == "json":
+        print(json.dumps(payload, ensure_ascii=True, indent=2))
+        return
+    status = "OK" if payload.get("ok") else "FAIL"
+    print(f"[{status}] {payload.get('command')} {payload.get('code')}: {payload.get('message')}")
+    if "data" in payload:
+        print(json.dumps(payload["data"], ensure_ascii=True, indent=2))
+    if "details" in payload:
+        print(json.dumps(payload["details"], ensure_ascii=True, indent=2))
+
+
+def run_cmd(cmd: list[str], timeout: int | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        cmd,
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=timeout,
+    )
+
+
+def parse_host_port(value: str) -> tuple[str, int]:
+    host, sep, port = value.partition(":")
+    if not sep or not host or not port.isdigit():
+        raise ValueError("endpoint must be host:port, e.g. 127.0.0.1:17321")
+    return host, int(port)
+
+
+def read_plan_text(args: argparse.Namespace) -> str:
+    if getattr(args, "stdin", False):
+        text = sys.stdin.read()
+        if not text.strip():
+            raise ValueError("stdin is empty.")
+        return text
+    if getattr(args, "plan_json", ""):
+        return args.plan_json
+    if getattr(args, "plan", ""):
+        return Path(args.plan).read_text(encoding="utf-8")
+    raise ValueError("missing plan input, provide <plan>, --plan-json, or --stdin")
+
+
+def ensure_single_plan_source(args: argparse.Namespace) -> None:
+    count = 0
+    if getattr(args, "plan", ""):
+        count += 1
+    if getattr(args, "plan_json", ""):
+        count += 1
+    if getattr(args, "stdin", False):
+        count += 1
+    if count == 0:
+        raise ValueError("missing plan input, provide <plan>, --plan-json, or --stdin")
+    if count > 1:
+        raise ValueError("plan source is ambiguous, use only one of <plan>, --plan-json, --stdin")
+
+
+def build_executor_args(args: argparse.Namespace, mode: str, output_file: Path) -> list[str]:
+    cmd = [
+        "python3",
+        "executor/cli.py",
+        args.plan,
+        "--mode",
+        mode,
+        "--output",
+        str(output_file),
+        "--psi-adapter",
+        args.engine,
+        "--resource-adapter",
+        args.engine,
+        "--max-operations",
+        str(args.max_operations),
+    ]
+    if args.continue_on_error:
+        cmd.append("--continue-on-error")
+    if args.bridge_cmd:
+        cmd.extend(["--jetbrains-bridge-cmd", args.bridge_cmd])
+    if args.endpoint:
+        host, port = parse_host_port(args.endpoint)
+        cmd.extend(["--jetbrains-endpoint-host", host, "--jetbrains-endpoint-port", str(port)])
+    return cmd
+
+
+def load_json(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def cmd_doctor(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
+    checks: dict[str, Any] = {}
+    checks["repo_root"] = str(REPO_ROOT)
+    checks["executor_cli"] = (REPO_ROOT / "executor/cli.py").exists()
+    checks["bridge_plugin_dir"] = (REPO_ROOT / "refactor-bridge-plugin").exists()
+    checks["python_jsonschema"] = run_cmd(["python3", "-c", "import jsonschema"]).returncode == 0
+
+    if args.endpoint:
+        host, port = parse_host_port(args.endpoint)
+    else:
+        host, port = DEFAULT_ENDPOINT_HOST, DEFAULT_ENDPOINT_PORT
+
+    sock_ok = False
+    try:
+        with socket.create_connection((host, port), timeout=1.5):
+            sock_ok = True
+    except OSError:
+        sock_ok = False
+    checks["endpoint_reachable"] = {"endpoint": f"{host}:{port}", "ok": sock_ok}
+
+    ok = all(
+        [
+            checks["executor_cli"],
+            checks["bridge_plugin_dir"],
+            checks["python_jsonschema"],
+        ]
+    )
+    if ok:
+        return emit(True, "doctor", "OK", "Environment checks passed.", data=checks), EXIT_OK
+    return (
+        emit(
+            False,
+            "doctor",
+            "ENV_MISSING",
+            "Some required environment checks failed.",
+            data=checks,
+        ),
+        EXIT_ENV_UNAVAILABLE,
+    )
+
+
+def cmd_validate(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
+    try:
+        from executor.validation import validate_plan
+    except ModuleNotFoundError:
+        return (
+            emit(
+                False,
+                "validate",
+                "ENV_UNAVAILABLE",
+                "Cannot import executor validation module.",
+            ),
+            EXIT_ENV_UNAVAILABLE,
+        )
+
+    try:
+        ensure_single_plan_source(args)
+        plan = json.loads(read_plan_text(args))
+        if not isinstance(plan, dict):
+            raise ValueError("plan root must be a JSON object")
+    except Exception as exc:  # noqa: BLE001
+        return (
+            emit(False, "validate", "PLAN_PARSE_FAILED", f"Failed to parse plan: {exc}"),
+            EXIT_BAD_ARGS,
+        )
+
+    errors = validate_plan(plan)
+    if errors:
+        return (
+            emit(
+                False,
+                "validate",
+                "PLAN_INVALID",
+                "Plan validation failed.",
+                details={"errors": [e.as_dict() for e in errors]},
+            ),
+            EXIT_VALIDATION_FAILED,
+        )
+    return emit(True, "validate", "OK", "Plan validation passed."), EXIT_OK
+
+
+def cmd_execute(args: argparse.Namespace, mode: str) -> tuple[dict[str, Any], int]:
+    try:
+        ensure_single_plan_source(args)
+    except Exception as exc:  # noqa: BLE001
+        return emit(False, mode, "PLAN_INPUT_INVALID", str(exc)), EXIT_BAD_ARGS
+
+    with tempfile.TemporaryDirectory(prefix="refactor-executor-") as tmp:
+        plan_path: Path
+        if getattr(args, "plan", ""):
+            candidate = Path(args.plan)
+            if not candidate.exists():
+                return emit(False, mode, "PLAN_NOT_FOUND", "Plan file not found."), EXIT_BAD_ARGS
+            plan_path = candidate
+        else:
+            try:
+                plan_text = read_plan_text(args)
+                parsed = json.loads(plan_text)
+                if not isinstance(parsed, dict):
+                    raise ValueError("plan root must be a JSON object")
+            except Exception as exc:  # noqa: BLE001
+                return (
+                    emit(False, mode, "PLAN_PARSE_FAILED", f"Failed to parse plan: {exc}"),
+                    EXIT_BAD_ARGS,
+                )
+            plan_path = Path(tmp) / "inline.plan.json"
+            plan_path.write_text(json.dumps(parsed, ensure_ascii=True, indent=2), encoding="utf-8")
+            args = argparse.Namespace(**{**vars(args), "plan": str(plan_path)})
+
+        result_path = Path(tmp) / f"{mode}.result.json"
+        cmd = build_executor_args(args, mode=mode, output_file=result_path)
+        proc = run_cmd(cmd, timeout=args.timeout_sec)
+        if proc.returncode != 0:
+            return (
+                emit(
+                    False,
+                    mode,
+                    "CLI_FAILED",
+                    "Executor CLI command failed.",
+                    details={"stderr": proc.stderr.strip(), "stdout": proc.stdout.strip()},
+                ),
+                EXIT_INTERNAL,
+            )
+        result = load_json(result_path)
+        status = result.get("status")
+        if status == "succeeded":
+            return emit(True, mode, "OK", f"{mode} succeeded.", data=result), EXIT_OK
+        return (
+            emit(False, mode, "EXECUTION_FAILED", f"{mode} finished with status={status}.", data=result),
+            EXIT_EXECUTION_FAILED,
+        )
+
+
+def cmd_plugin_install(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
+    cmd = ["tools/build_and_install_plugin.sh"]
+    if args.dry_run:
+        cmd.append("--dry-run")
+    proc = run_cmd(cmd, timeout=args.timeout_sec)
+    if proc.returncode != 0:
+        return (
+            emit(
+                False,
+                "plugin.install",
+                "INSTALL_FAILED",
+                "Plugin install command failed.",
+                details={"stderr": proc.stderr.strip()},
+            ),
+            EXIT_EXECUTION_FAILED,
+        )
+    return (
+        emit(
+            True,
+            "plugin.install",
+            "OK",
+            "Plugin install command succeeded.",
+            details={"stdout": proc.stdout.strip()},
+        ),
+        EXIT_OK,
+    )
+
+
+def cmd_plugin_verify(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
+    cmd = ["tools/update_plugin_and_verify.sh"]
+    if args.skip_build_install or args.dry_run:
+        cmd.append("--skip-build-install")
+    if args.without_executor:
+        cmd.append("--without-executor")
+    if args.with_sandbox_composite:
+        cmd.append("--with-sandbox-composite")
+    if args.dry_run:
+        cmd.append("--dry-run")
+    proc = run_cmd(cmd, timeout=args.timeout_sec)
+    if proc.returncode != 0:
+        return (
+            emit(
+                False,
+                "plugin.verify",
+                "VERIFY_FAILED",
+                "Plugin verify command failed.",
+                details={"stderr": proc.stderr.strip(), "stdout": proc.stdout.strip()},
+            ),
+            EXIT_EXECUTION_FAILED,
+        )
+    return (
+        emit(
+            True,
+            "plugin.verify",
+            "OK",
+            "Plugin verify command succeeded.",
+            details={"stdout": proc.stdout.strip()},
+        ),
+        EXIT_OK,
+    )
+
+
+def cmd_pipeline(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
+    try:
+        ensure_single_plan_source(args)
+    except Exception as exc:  # noqa: BLE001
+        return emit(False, "pipeline", "PLAN_INPUT_INVALID", str(exc)), EXIT_BAD_ARGS
+
+    with tempfile.TemporaryDirectory(prefix="refactor-executor-pipeline-") as tmp:
+        plan_path: str
+        if getattr(args, "plan", ""):
+            candidate = Path(args.plan)
+            if not candidate.exists():
+                return emit(False, "pipeline", "PLAN_NOT_FOUND", "Plan file not found."), EXIT_BAD_ARGS
+            plan_path = str(candidate)
+        else:
+            try:
+                plan_text = read_plan_text(args)
+                parsed = json.loads(plan_text)
+                if not isinstance(parsed, dict):
+                    raise ValueError("plan root must be a JSON object")
+            except Exception as exc:  # noqa: BLE001
+                return (
+                    emit(False, "pipeline", "PLAN_PARSE_FAILED", f"Failed to parse plan: {exc}"),
+                    EXIT_BAD_ARGS,
+                )
+            inline_path = Path(tmp) / "inline.plan.json"
+            inline_path.write_text(json.dumps(parsed, ensure_ascii=True, indent=2), encoding="utf-8")
+            plan_path = str(inline_path)
+
+        cmd = [
+            "python3",
+            "tools/run_pipeline.py",
+            plan_path,
+            "--output-dir",
+            args.output_dir,
+            "--psi-adapter",
+            args.engine,
+            "--resource-adapter",
+            args.engine,
+        ]
+        if args.build_cmd:
+            cmd.extend(["--build-cmd", args.build_cmd])
+        if args.bridge_cmd:
+            cmd.extend(["--jetbrains-bridge-cmd", args.bridge_cmd])
+        if args.endpoint:
+            host, port = parse_host_port(args.endpoint)
+            cmd.extend(["--jetbrains-endpoint-host", host, "--jetbrains-endpoint-port", str(port)])
+        proc = run_cmd(cmd, timeout=args.timeout_sec)
+        if proc.returncode != 0:
+            return (
+                emit(
+                    False,
+                    "pipeline",
+                    "PIPELINE_FAILED",
+                    "Pipeline command failed.",
+                    details={"stderr": proc.stderr.strip(), "stdout": proc.stdout.strip()},
+                ),
+                EXIT_EXECUTION_FAILED,
+            )
+        return (
+            emit(True, "pipeline", "OK", "Pipeline command succeeded.", details={"stdout": proc.stdout.strip()}),
+            EXIT_OK,
+        )
+
+
+def add_exec_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("plan", nargs="?", help="Path to Refactor Plan JSON.")
+    parser.add_argument("--plan-json", default="", help="Inline plan JSON string.")
+    parser.add_argument("--stdin", action="store_true", help="Read plan JSON from stdin.")
+    parser.add_argument("--engine", choices=["mock", "jetbrains"], default="jetbrains")
+    parser.add_argument("--endpoint", default=f"{DEFAULT_ENDPOINT_HOST}:{DEFAULT_ENDPOINT_PORT}")
+    parser.add_argument("--bridge-cmd", default="", help="Bridge command for process mode.")
+    parser.add_argument("--max-operations", type=int, default=100)
+    parser.add_argument("--continue-on-error", action="store_true")
+    parser.add_argument("--timeout-sec", type=int, default=300)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Unified RefactorExecutor CLI entry.")
+    parser.add_argument("--format", choices=["json", "text"], default="json")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_doctor = sub.add_parser("doctor", help="Check required local environment.")
+    p_doctor.add_argument("--endpoint", default=f"{DEFAULT_ENDPOINT_HOST}:{DEFAULT_ENDPOINT_PORT}")
+
+    p_validate = sub.add_parser("validate", help="Validate one plan.")
+    p_validate.add_argument("plan", nargs="?", help="Path to Refactor Plan JSON.")
+    p_validate.add_argument("--plan-json", default="", help="Inline plan JSON string.")
+    p_validate.add_argument("--stdin", action="store_true", help="Read plan JSON from stdin.")
+
+    p_preview = sub.add_parser("preview", help="Run preview mode.")
+    add_exec_options(p_preview)
+
+    p_apply = sub.add_parser("apply", help="Run apply mode.")
+    add_exec_options(p_apply)
+
+    p_plugin = sub.add_parser("plugin", help="Plugin operations.")
+    plugin_sub = p_plugin.add_subparsers(dest="plugin_cmd", required=True)
+
+    p_install = plugin_sub.add_parser("install", help="Build and install plugin.")
+    p_install.add_argument("--dry-run", action="store_true")
+    p_install.add_argument("--timeout-sec", type=int, default=600)
+
+    p_verify = plugin_sub.add_parser("verify", help="Restart and verify plugin/daemon.")
+    p_verify.add_argument("--skip-build-install", action="store_true")
+    p_verify.add_argument("--without-executor", action="store_true")
+    p_verify.add_argument("--with-sandbox-composite", action="store_true")
+    p_verify.add_argument("--dry-run", action="store_true")
+    p_verify.add_argument("--timeout-sec", type=int, default=900)
+
+    p_pipeline = sub.add_parser("pipeline", help="Run preview+apply pipeline.")
+    p_pipeline.add_argument("plan", nargs="?")
+    p_pipeline.add_argument("--plan-json", default="", help="Inline plan JSON string.")
+    p_pipeline.add_argument("--stdin", action="store_true", help="Read plan JSON from stdin.")
+    p_pipeline.add_argument("--engine", choices=["mock", "jetbrains"], default="jetbrains")
+    p_pipeline.add_argument("--endpoint", default=f"{DEFAULT_ENDPOINT_HOST}:{DEFAULT_ENDPOINT_PORT}")
+    p_pipeline.add_argument("--bridge-cmd", default="")
+    p_pipeline.add_argument("--output-dir", default="out")
+    p_pipeline.add_argument("--build-cmd", default="")
+    p_pipeline.add_argument("--timeout-sec", type=int, default=1200)
+
+    args = parser.parse_args()
+
+    try:
+        if args.command == "doctor":
+            payload, code = cmd_doctor(args)
+        elif args.command == "validate":
+            payload, code = cmd_validate(args)
+        elif args.command == "preview":
+            payload, code = cmd_execute(args, mode="preview")
+        elif args.command == "apply":
+            payload, code = cmd_execute(args, mode="apply")
+        elif args.command == "pipeline":
+            payload, code = cmd_pipeline(args)
+        elif args.command == "plugin" and args.plugin_cmd == "install":
+            payload, code = cmd_plugin_install(args)
+        elif args.command == "plugin" and args.plugin_cmd == "verify":
+            payload, code = cmd_plugin_verify(args)
+        else:
+            payload, code = emit(False, "unknown", "BAD_ARGS", "Unknown command."), EXIT_BAD_ARGS
+    except Exception as exc:  # noqa: BLE001
+        payload, code = (
+            emit(
+                False,
+                args.command if hasattr(args, "command") else "unknown",
+                "INTERNAL_ERROR",
+                str(exc),
+                details={"exception_class": exc.__class__.__name__},
+            ),
+            EXIT_INTERNAL,
+        )
+
+    print_payload(payload, fmt=args.format)
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

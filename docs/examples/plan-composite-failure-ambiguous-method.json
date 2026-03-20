@@ -1,0 +1,47 @@
+{
+  "version": "1.0",
+  "plan_id": "plan_composite_failure_ambiguous_method",
+  "project": "app",
+  "operations": [
+    {
+      "id": "op_group_1",
+      "type": "composite",
+      "engine": "composite",
+      "module": "feature_home",
+      "safety_level": "medium",
+      "params": {
+        "name": "feed_cleanup",
+        "operations": [
+          {
+            "type": "move_class",
+            "engine": "psi",
+            "params": {
+              "class_fqn": "com.example.home.feed.FeedViewModel",
+              "to_package": "com.example.home.domain.feed"
+            }
+          },
+          {
+            "type": "rename_method",
+            "engine": "psi",
+            "params": {
+              "owner_class_fqn": "com.example.home.feed.HomeFeedRepository",
+              "method_name": "loadData",
+              "new_name": "loadFeed"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "op2",
+      "type": "rename_id",
+      "engine": "resource",
+      "module": "feature_home",
+      "safety_level": "medium",
+      "params": {
+        "old_name": "tv_title",
+        "new_name": "tv_feed_title"
+      }
+    }
+  ]
+}

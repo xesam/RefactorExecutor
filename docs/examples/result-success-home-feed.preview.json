@@ -1,0 +1,69 @@
+{
+  "plan_id": "plan_success_home_feed_mvp",
+  "mode": "preview",
+  "status": "succeeded",
+  "started_at": "2026-03-18T10:00:00Z",
+  "finished_at": "2026-03-18T10:00:02Z",
+  "summary": {
+    "total": 4,
+    "succeeded": 4,
+    "failed": 0,
+    "skipped": 0
+  },
+  "operations": [
+    {
+      "id": "op1",
+      "type": "move_class",
+      "engine": "psi",
+      "status": "succeeded",
+      "changed_files": 3,
+      "diff_summary": [
+        "feature_home/src/main/java/com/example/home/domain/feed/FeedViewModel.kt",
+        "feature_home/src/main/java/com/example/home/ui/HomeFeedFragment.kt",
+        "feature_home/src/main/java/com/example/home/di/HomeModule.kt"
+      ],
+      "warnings": []
+    },
+    {
+      "id": "op2",
+      "type": "rename_class",
+      "engine": "psi",
+      "status": "succeeded",
+      "changed_files": 4,
+      "diff_summary": [
+        "feature_home/src/main/java/com/example/home/feed/HomeFeedRepository.kt",
+        "feature_home/src/main/java/com/example/home/feed/FeedUseCase.kt",
+        "feature_home/src/main/java/com/example/home/ui/HomeFeedFragment.kt",
+        "feature_home/src/test/java/com/example/home/feed/FeedRepositoryTest.kt"
+      ],
+      "warnings": []
+    },
+    {
+      "id": "op3",
+      "type": "rename_resource",
+      "engine": "resource",
+      "status": "succeeded",
+      "changed_files": 2,
+      "diff_summary": [
+        "feature_home/src/main/res/layout/fragment_home_feed.xml",
+        "feature_home/src/main/java/com/example/home/ui/HomeFeedFragment.kt"
+      ],
+      "warnings": []
+    },
+    {
+      "id": "op4",
+      "type": "rename_id",
+      "engine": "resource",
+      "status": "succeeded",
+      "changed_files": 2,
+      "diff_summary": [
+        "feature_home/src/main/res/layout/fragment_home_feed.xml",
+        "feature_home/src/main/java/com/example/home/ui/HomeFeedFragment.kt"
+      ],
+      "warnings": [
+        "Potential reflection usage detected for view id lookup; manual verification recommended."
+      ]
+    }
+  ],
+  "errors": []
+}

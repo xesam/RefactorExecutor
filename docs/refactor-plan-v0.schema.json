@@ -1,0 +1,638 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://refactor-executor.local/schemas/refactor-plan-v0.schema.json",
+  "title": "Refactor Plan v0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "plan_id",
+    "operations"
+  ],
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "plan_id": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "project": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/topLevelOperation"
+      }
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "safeLevel": {
+      "type": "string",
+      "enum": [
+        "safe",
+        "medium",
+        "high"
+      ]
+    },
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "fqnClass": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+$"
+    },
+    "packageName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+    },
+    "opId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "minLength": 2
+    },
+    "baseTopLevelOperation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "engine",
+        "safety_level",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/opId"
+        },
+        "type": {
+          "type": "string"
+        },
+        "engine": {
+          "type": "string"
+        },
+        "module": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "safety_level": {
+          "$ref": "#/$defs/safeLevel"
+        },
+        "params": {
+          "type": "object"
+        }
+      }
+    },
+    "baseChildOperation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "engine",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "engine": {
+          "type": "string"
+        },
+        "module": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "safety_level": {
+          "$ref": "#/$defs/safeLevel"
+        },
+        "params": {
+          "type": "object"
+        }
+      }
+    },
+    "moveClassTop": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTopLevelOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "move_class"
+            },
+            "engine": {
+              "const": "psi"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "class_fqn",
+                "to_package"
+              ],
+              "properties": {
+                "class_fqn": {
+                  "$ref": "#/$defs/fqnClass"
+                },
+                "to_package": {
+                  "$ref": "#/$defs/packageName"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "renameClassTop": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTopLevelOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "rename_class"
+            },
+            "engine": {
+              "const": "psi"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "class_fqn",
+                "new_name"
+              ],
+              "properties": {
+                "class_fqn": {
+                  "$ref": "#/$defs/fqnClass"
+                },
+                "new_name": {
+                  "$ref": "#/$defs/identifier"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "renameMethodTop": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTopLevelOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "rename_method"
+            },
+            "engine": {
+              "const": "psi"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "owner_class_fqn",
+                "method_name",
+                "new_name"
+              ],
+              "properties": {
+                "owner_class_fqn": {
+                  "$ref": "#/$defs/fqnClass"
+                },
+                "method_name": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "new_name": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "signature": {
+                  "$ref": "#/$defs/nonEmptyString"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "renameFieldTop": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTopLevelOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "rename_field"
+            },
+            "engine": {
+              "const": "psi"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "owner_class_fqn",
+                "field_name",
+                "new_name"
+              ],
+              "properties": {
+                "owner_class_fqn": {
+                  "$ref": "#/$defs/fqnClass"
+                },
+                "field_name": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "new_name": {
+                  "$ref": "#/$defs/identifier"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "renameResourceTop": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTopLevelOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "rename_resource"
+            },
+            "engine": {
+              "const": "resource"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "resource_type",
+                "old_name",
+                "new_name"
+              ],
+              "properties": {
+                "resource_type": {
+                  "type": "string",
+                  "enum": [
+                    "layout",
+                    "drawable",
+                    "string"
+                  ]
+                },
+                "old_name": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "new_name": {
+                  "$ref": "#/$defs/identifier"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "renameIdTop": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTopLevelOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "rename_id"
+            },
+            "engine": {
+              "const": "resource"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "old_name",
+                "new_name"
+              ],
+              "properties": {
+                "old_name": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "new_name": {
+                  "$ref": "#/$defs/identifier"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "moveClassChild": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseChildOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "move_class"
+            },
+            "engine": {
+              "const": "psi"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "class_fqn",
+                "to_package"
+              ],
+              "properties": {
+                "class_fqn": {
+                  "$ref": "#/$defs/fqnClass"
+                },
+                "to_package": {
+                  "$ref": "#/$defs/packageName"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "renameClassChild": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseChildOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "rename_class"
+            },
+            "engine": {
+              "const": "psi"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "class_fqn",
+                "new_name"
+              ],
+              "properties": {
+                "class_fqn": {
+                  "$ref": "#/$defs/fqnClass"
+                },
+                "new_name": {
+                  "$ref": "#/$defs/identifier"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "renameMethodChild": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseChildOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "rename_method"
+            },
+            "engine": {
+              "const": "psi"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "owner_class_fqn",
+                "method_name",
+                "new_name"
+              ],
+              "properties": {
+                "owner_class_fqn": {
+                  "$ref": "#/$defs/fqnClass"
+                },
+                "method_name": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "new_name": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "signature": {
+                  "$ref": "#/$defs/nonEmptyString"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "renameFieldChild": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseChildOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "rename_field"
+            },
+            "engine": {
+              "const": "psi"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "owner_class_fqn",
+                "field_name",
+                "new_name"
+              ],
+              "properties": {
+                "owner_class_fqn": {
+                  "$ref": "#/$defs/fqnClass"
+                },
+                "field_name": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "new_name": {
+                  "$ref": "#/$defs/identifier"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "renameResourceChild": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseChildOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "rename_resource"
+            },
+            "engine": {
+              "const": "resource"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "resource_type",
+                "old_name",
+                "new_name"
+              ],
+              "properties": {
+                "resource_type": {
+                  "type": "string",
+                  "enum": [
+                    "layout",
+                    "drawable",
+                    "string"
+                  ]
+                },
+                "old_name": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "new_name": {
+                  "$ref": "#/$defs/identifier"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "renameIdChild": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseChildOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "rename_id"
+            },
+            "engine": {
+              "const": "resource"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "old_name",
+                "new_name"
+              ],
+              "properties": {
+                "old_name": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "new_name": {
+                  "$ref": "#/$defs/identifier"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "compositeTop": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTopLevelOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "composite"
+            },
+            "engine": {
+              "const": "composite"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "operations"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "#/$defs/nonEmptyString"
+                },
+                "operations": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "$ref": "#/$defs/childOperation"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "topLevelOperation": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/moveClassTop"
+        },
+        {
+          "$ref": "#/$defs/renameClassTop"
+        },
+        {
+          "$ref": "#/$defs/renameMethodTop"
+        },
+        {
+          "$ref": "#/$defs/renameFieldTop"
+        },
+        {
+          "$ref": "#/$defs/renameResourceTop"
+        },
+        {
+          "$ref": "#/$defs/renameIdTop"
+        },
+        {
+          "$ref": "#/$defs/compositeTop"
+        }
+      ]
+    },
+    "childOperation": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/moveClassChild"
+        },
+        {
+          "$ref": "#/$defs/renameClassChild"
+        },
+        {
+          "$ref": "#/$defs/renameMethodChild"
+        },
+        {
+          "$ref": "#/$defs/renameFieldChild"
+        },
+        {
+          "$ref": "#/$defs/renameResourceChild"
+        },
+        {
+          "$ref": "#/$defs/renameIdChild"
+        }
+      ]
+    }
+  }
+}

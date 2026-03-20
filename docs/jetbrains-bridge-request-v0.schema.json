@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://refactor-executor.local/schemas/jetbrains-bridge-request-v0.schema.json",
+  "title": "JetBrains Bridge Request v0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "action",
+    "mode",
+    "operation"
+  ],
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "action": {
+      "const": "execute_operation"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "preview",
+        "apply"
+      ]
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "type",
+        "engine",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "engine": {
+          "type": "string",
+          "enum": [
+            "psi",
+            "resource"
+          ]
+        },
+        "params": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

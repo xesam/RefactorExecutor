@@ -1,0 +1,52 @@
+{
+  "version": "1.0",
+  "plan_id": "plan_sandbox_phase1",
+  "project": "android-refactor-sandbox",
+  "operations": [
+    {
+      "id": "op1",
+      "type": "move_class",
+      "engine": "psi",
+      "module": "app",
+      "safety_level": "safe",
+      "params": {
+        "class_fqn": "io.github.xesam.android.refactordemo.feed.FeedViewModel",
+        "to_package": "io.github.xesam.android.refactordemo.domain.feed"
+      }
+    },
+    {
+      "id": "op2",
+      "type": "rename_class",
+      "engine": "psi",
+      "module": "app",
+      "safety_level": "safe",
+      "params": {
+        "class_fqn": "io.github.xesam.android.refactordemo.feed.FeedRepositoryImpl",
+        "new_name": "HomeFeedRepository"
+      }
+    },
+    {
+      "id": "op3",
+      "type": "rename_resource",
+      "engine": "resource",
+      "module": "app",
+      "safety_level": "safe",
+      "params": {
+        "resource_type": "layout",
+        "old_name": "fragment_feed",
+        "new_name": "fragment_home_feed"
+      }
+    },
+    {
+      "id": "op4",
+      "type": "rename_id",
+      "engine": "resource",
+      "module": "app",
+      "safety_level": "medium",
+      "params": {
+        "old_name": "tv_title",
+        "new_name": "tv_feed_title"
+      }
+    }
+  ]
+}

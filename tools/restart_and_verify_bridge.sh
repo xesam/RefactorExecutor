@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_NAME="Android Studio"
+HOST="127.0.0.1"
+PORT="17321"
+WAIT_SECONDS="20"
+RETRIES="40"
+DRY_RUN="false"
+
+SMOKE_CLASS_FQN="io.github.xesam.android.refactordemo.domain.feed3.FeedViewModel"
+SMOKE_NEW_NAME="FeedViewModelX"
+
+usage() {
+  cat <<'EOF'
+Restart Android Studio and verify bridge daemon endpoint.
+
+Usage:
+  tools/restart_and_verify_bridge.sh [options]
+
+Options:
+  --app-name <name>         macOS app name for open -a (default: Android Studio)
+  --host <host>             bridge host (default: 127.0.0.1)
+  --port <port>             bridge port (default: 17321)
+  --wait-seconds <seconds>  initial wait after IDE launch (default: 20)
+  --retries <count>         connect retries after wait (default: 40)
+  --dry-run                 print planned actions only
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --app-name)
+      APP_NAME="$2"
+      shift 2
+      ;;
+    --host)
+      HOST="$2"
+      shift 2
+      ;;
+    --port)
+      PORT="$2"
+      shift 2
+      ;;
+    --wait-seconds)
+      WAIT_SECONDS="$2"
+      shift 2
+      ;;
+    --retries)
+      RETRIES="$2"
+      shift 2
+      ;;
+    --dry-run)
+      DRY_RUN="true"
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      usage
+      exit 2
+      ;;
+  esac
+done
+
+echo "App: $APP_NAME"
+echo "Bridge endpoint: $HOST:$PORT"
+echo "Wait seconds: $WAIT_SECONDS"
+echo "Retries: $RETRIES"
+
+if [[ "$DRY_RUN" == "true" ]]; then
+  echo "[dry-run] would quit + reopen IDE, then validate daemon."
+  exit 0
+fi
+
+# Try graceful quit first. If blocked by dialog, fallback to pkill.
+osascript -e "tell application \"$APP_NAME\" to quit" >/dev/null 2>&1 || true
+sleep 2
+pkill -f "$APP_NAME" >/dev/null 2>&1 || true
+sleep 1
+open -a "$APP_NAME"
+
+sleep "$WAIT_SECONDS"
+
+attempt=1
+while true; do
+  if nc -z "$HOST" "$PORT" >/dev/null 2>&1; then
+    break
+  fi
+  if [[ "$attempt" -ge "$RETRIES" ]]; then
+    echo "Bridge daemon endpoint is not reachable after restart: $HOST:$PORT" >&2
+    exit 1
+  fi
+  attempt=$((attempt + 1))
+  sleep 1
+done
+
+request="$(cat <<EOF
+{"version":"1.0","action":"execute_operation","mode":"preview","operation":{"id":"smoke","type":"rename_class","engine":"psi","params":{"class_fqn":"$SMOKE_CLASS_FQN","new_name":"$SMOKE_NEW_NAME"}}}
+EOF
+)"
+
+response="$(printf '%s\n' "$request" | nc "$HOST" "$PORT" | tr -d '\r')"
+echo "Smoke response: $response"
+
+python3 - <<'PY' "$response"
+import json
+import sys
+
+raw = sys.argv[1].strip()
+if not raw:
+    print("Empty daemon response", file=sys.stderr)
+    raise SystemExit(1)
+
+try:
+    data = json.loads(raw)
+except json.JSONDecodeError as exc:
+    print(f"Invalid daemon JSON: {exc}", file=sys.stderr)
+    raise SystemExit(1)
+
+status = data.get("status")
+if status != "succeeded":
+    print(f"Daemon smoke failed, status={status}, payload={data}", file=sys.stderr)
+    raise SystemExit(1)
+
+print("Bridge daemon smoke check passed.")
+PY

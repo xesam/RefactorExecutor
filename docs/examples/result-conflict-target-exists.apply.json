@@ -1,0 +1,41 @@
+{
+  "plan_id": "plan_conflict_target_exists",
+  "mode": "apply",
+  "status": "failed",
+  "started_at": "2026-03-18T10:05:00Z",
+  "finished_at": "2026-03-18T10:05:01Z",
+  "summary": {
+    "total": 2,
+    "succeeded": 0,
+    "failed": 1,
+    "skipped": 1
+  },
+  "operations": [
+    {
+      "id": "op1",
+      "type": "rename_class",
+      "engine": "psi",
+      "status": "failed",
+      "error": {
+        "code": "TARGET_ALREADY_EXISTS",
+        "message": "Target class name already exists in package.",
+        "details": {
+          "class_fqn": "com.example.home.feed.FeedRepositoryImpl",
+          "new_name": "FeedRepository"
+        }
+      }
+    },
+    {
+      "id": "op2",
+      "type": "rename_resource",
+      "engine": "resource",
+      "status": "skipped",
+      "changed_files": 0,
+      "diff_summary": [],
+      "warnings": [
+        "Skipped due to previous failure with stop_on_error=true."
+      ]
+    }
+  ],
+  "errors": []
+}

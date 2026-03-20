@@ -1,0 +1,47 @@
+<idea-plugin>
+    <id>io.github.xesam.refactorexecutor.bridge</id>
+    <name>Refactor Executor IDE Bridge</name>
+    <vendor email="devnull@example.com">RefactorExecutor</vendor>
+    <description>
+        <![CDATA[
+        IDE-side bridge entry for semantic refactor execution.
+        ]]>
+    </description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.java</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationService serviceImplementation="io.github.xesam.refactorexecutor.bridge.BridgeService"/>
+        <applicationService serviceImplementation="io.github.xesam.refactorexecutor.bridge.BridgeDaemonService"/>
+        <postStartupActivity implementation="io.github.xesam.refactorexecutor.bridge.BridgeStartupActivity"/>
+        <notificationGroup id="RefactorExecutorBridge" displayType="BALLOON" isLogByDefault="true"/>
+    </extensions>
+
+    <actions>
+        <action
+                id="RefactorExecutor.BridgePingAction"
+                class="io.github.xesam.refactorexecutor.bridge.BridgePingAction"
+                text="Refactor Executor: Bridge Ping"
+                description="Verify IDE bridge service is loaded"/>
+        <action
+                id="RefactorExecutor.BridgeRunRequestAction"
+                class="io.github.xesam.refactorexecutor.bridge.BridgeRunRequestAction"
+                text="Refactor Executor: Run Bridge Request"
+                description="Run a sample bridge request through router"/>
+        <action
+                id="RefactorExecutor.BridgeDaemonStartAction"
+                class="io.github.xesam.refactorexecutor.bridge.BridgeDaemonStartAction"
+                text="Refactor Executor: Start Bridge Daemon"
+                description="Start local socket daemon for executor bridge requests"/>
+        <action
+                id="RefactorExecutor.BridgeDaemonStopAction"
+                class="io.github.xesam.refactorexecutor.bridge.BridgeDaemonStopAction"
+                text="Refactor Executor: Stop Bridge Daemon"
+                description="Stop local socket daemon for executor bridge requests"/>
+        <action
+                id="RefactorExecutor.BridgeDaemonStatusAction"
+                class="io.github.xesam.refactorexecutor.bridge.BridgeDaemonStatusAction"
+                text="Refactor Executor: Bridge Daemon Status"
+                description="Show local socket daemon status"/>
+    </actions>
+</idea-plugin>

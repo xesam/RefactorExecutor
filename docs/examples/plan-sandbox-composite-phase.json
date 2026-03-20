@@ -1,0 +1,36 @@
+{
+  "version": "1.0",
+  "plan_id": "plan_sandbox_composite_phase",
+  "project": "android-refactor-sandbox",
+  "operations": [
+    {
+      "id": "op_group_1",
+      "type": "composite",
+      "engine": "composite",
+      "module": "app",
+      "safety_level": "safe",
+      "params": {
+        "name": "sandbox_layout_id_upgrade",
+        "operations": [
+          {
+            "type": "rename_resource",
+            "engine": "resource",
+            "params": {
+              "resource_type": "layout",
+              "old_name": "fragment_home_feed",
+              "new_name": "fragment_home_feed_c1"
+            }
+          },
+          {
+            "type": "rename_id",
+            "engine": "resource",
+            "params": {
+              "old_name": "tv_feed_title",
+              "new_name": "tv_feed_title_c1"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

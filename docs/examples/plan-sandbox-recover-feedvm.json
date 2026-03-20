@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "plan_id": "plan_sandbox_recover_feedvm",
+  "project": "android-refactor-sandbox",
+  "operations": [
+    {
+      "id": "op1",
+      "type": "move_class",
+      "engine": "psi",
+      "module": "app",
+      "safety_level": "safe",
+      "params": {
+        "class_fqn": "io.github.xesam.android.refactordemo.domain.feed2.FeedViewModel",
+        "to_package": "io.github.xesam.android.refactordemo.domain.feed"
+      }
+    }
+  ]
+}
