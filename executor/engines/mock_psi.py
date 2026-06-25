@@ -116,6 +116,13 @@ class MockPsiEngine:
         if op_type == "rename_field":
             return _success(op, changed_files=2)
         if op_type == "convert_java_to_kotlin":
+            if not isinstance(params, dict):
+                return _failed(
+                    op,
+                    code="INVALID_PARAMETERS",
+                    message="convert_java_to_kotlin params must be an object.",
+                    details={"params_type": type(params).__name__},
+                )
             selector_error = _convert_java_to_kotlin_error(params)
             if selector_error is not None:
                 message, details = selector_error
