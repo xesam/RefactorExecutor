@@ -11,9 +11,22 @@ IDE 侧插件，负责把 Refactor Plan 的单个操作映射到 Android Studio 
 - PSI 重构：
   - `move_class`
   - `rename_class`
+  - `convert_java_to_kotlin`
 - Resource 重构：
   - `rename_resource`
   - `rename_id`
+
+`convert_java_to_kotlin` 当前支持两种目标模式：
+
+- `class_fqn`：单个 Java 类
+- `package_name`：包级转换
+- `include_subpackages`：仅 `package_name` 模式有效
+
+当前实现状态：
+
+- bridge 请求校验与路由：已支持
+- IntelliJ bridge `preview`：已支持
+- IntelliJ bridge `apply`：仍为占位实现，返回 `IDE_API_UNAVAILABLE`
 
 ## IDE 动作
 
@@ -42,6 +55,13 @@ python3 executor/cli.py docs/examples/plan-sandbox-phase1.json \
   --jetbrains-endpoint-port 17321
 ```
 
+Java-to-Kotlin 转换可使用以下示例计划做 daemon bridge 预览：
+
+```bash
+bin/refactor-executor preview docs/examples/plan-convert-java-to-kotlin-class.json --engine jetbrains --endpoint 127.0.0.1:17321
+bin/refactor-executor preview docs/examples/plan-convert-java-to-kotlin-package.json --engine jetbrains --endpoint 127.0.0.1:17321
+```
+
 ## 插件更新与验证
 
 ### 构建并安装
@@ -58,4 +78,3 @@ tools/update_plugin_and_verify.sh
 
 - 默认包含 executor endpoint E2E 校验
 - 如只需要 daemon smoke，可加：`--without-executor`
-

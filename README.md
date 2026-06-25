@@ -92,6 +92,7 @@ bin/refactor-executor doctor
 - PSI：
   - `move_class`
   - `rename_class`
+  - `convert_java_to_kotlin`
 - Resource：
   - `rename_resource`（layout / drawable / string）
   - `rename_id`
@@ -119,6 +120,11 @@ Refactor Plan 使用 JSON，基础结构如下：
 - `rename_class`（engine=`psi`）
   - `class_fqn`：目标类全限定名
   - `new_name`：新类名
+- `convert_java_to_kotlin`（engine=`psi`）
+  - `class_fqn`：单类转换目标
+  - `package_name`：包级转换目标
+  - `include_subpackages`：仅包级模式可用；控制是否包含子包
+  - 当前状态：Plan DSL、校验、mock executor、bridge 路由与 preview 已支持；真实 IntelliJ bridge 的 apply 仍返回 `IDE_API_UNAVAILABLE`
 - `rename_resource`（engine=`resource`）
   - `resource_type`：`layout` / `drawable` / `string`
   - `old_name`：旧资源名
@@ -155,7 +161,23 @@ bin/refactor-executor preview docs/examples/plan-sandbox-phase1.json --engine je
 bin/refactor-executor validate docs/examples/plan-success-home-feed.json
 bin/refactor-executor preview docs/examples/plan-success-home-feed.json --engine mock
 bin/refactor-executor apply docs/examples/plan-success-home-feed.json --engine mock
+
+bin/refactor-executor preview docs/examples/plan-convert-java-to-kotlin-class.json --engine mock
+bin/refactor-executor preview docs/examples/plan-convert-java-to-kotlin-package.json --engine mock
 ```
+
+`convert_java_to_kotlin` 当前有两种目标模式：
+
+- `class_fqn`：转换单个 Java 类
+- `package_name`：转换一个包下的 Java 类
+- `include_subpackages`：仅 `package_name` 模式有效，用于控制是否包含子包
+
+当前实现状态与命令行为保持一致：
+
+- `validate`：支持
+- `preview --engine mock`：支持 class/package 两种模式
+- JetBrains bridge `preview`：支持路由与预览摘要
+- JetBrains bridge `apply`：真实 IntelliJ Java-to-Kotlin API 尚未接入，返回 `IDE_API_UNAVAILABLE`
 
 #### B. 内联 JSON 输入（`--plan-json`）
 
