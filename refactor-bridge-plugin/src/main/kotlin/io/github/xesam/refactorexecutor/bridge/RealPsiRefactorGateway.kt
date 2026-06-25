@@ -188,8 +188,8 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
             )
         }
         return PackageConversionTargets(
-            files = targetFiles.values.toList(),
-            classNames = targetClasses.toList()
+            files = targetFiles.entries.sortedBy { it.key }.map { it.value },
+            classNames = targetClasses.toList().sorted()
         )
     }
 
@@ -201,6 +201,7 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
         targetClasses: MutableSet<String>
     ) {
         psiPackage.getClasses(scope)
+            .sortedBy { it.qualifiedName ?: it.name ?: "" }
             .forEach { psiClass ->
                 val containingFile = psiClass.containingFile ?: return@forEach
                 val virtualFile = containingFile.virtualFile ?: return@forEach
@@ -213,7 +214,9 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
         if (!includeSubpackages) {
             return
         }
-        psiPackage.getSubPackages(scope).forEach { child ->
+        psiPackage.getSubPackages(scope)
+            .sortedBy { it.qualifiedName }
+            .forEach { child ->
             collectPackageTargets(child, scope, true, targetFiles, targetClasses)
         }
     }

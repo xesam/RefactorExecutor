@@ -132,13 +132,20 @@ private fun Map<*, *>.strictBooleanParamOrDefault(
     defaultValue: Boolean,
     operationType: Any?
 ): Boolean {
-    val rawValue = this[key] ?: return defaultValue
+    if (!containsKey(key)) {
+        return defaultValue
+    }
+    val rawValue = this[key]
     if (rawValue is Boolean) {
         return rawValue
     }
     throw BridgeFailure(
         code = "INVALID_PARAMETERS",
         message = "Parameter must be a boolean.",
-        details = mapOf("key" to key, "operation_type" to operationType, "actual_type" to rawValue::class.simpleName)
+        details = mapOf(
+            "key" to key,
+            "operation_type" to operationType,
+            "actual_type" to (rawValue?.let { it::class.simpleName } ?: "null")
+        )
     )
 }
