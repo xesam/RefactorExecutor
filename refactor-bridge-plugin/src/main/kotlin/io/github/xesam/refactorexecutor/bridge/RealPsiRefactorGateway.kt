@@ -102,6 +102,7 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
         val project = BridgeProjectLocator.requireProject()
         if (classFqn.isNotBlank()) {
             val psiClass = readAction { findClass(project, classFqn) }
+            readAction { requireJavaConvertibleClass(psiClass, classFqn) }
             val targetFqn = psiClass.qualifiedName ?: classFqn
             if (mode == "preview") {
                 return OperationOutcome(
@@ -137,6 +138,22 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
                 message = "Class not found.",
                 details = mapOf("class_fqn" to classFqn)
             )
+    }
+
+    private fun requireJavaConvertibleClass(psiClass: PsiClass, classFqn: String) {
+        val containingFile = psiClass.containingFile
+        val fileExtension = containingFile?.virtualFile?.extension
+        if (!fileExtension.equals("java", ignoreCase = true)) {
+            throw BridgeFailure(
+                code = "TARGET_NOT_JAVA",
+                message = "Class is not backed by a convertible Java source file.",
+                details = mapOf(
+                    "class_fqn" to classFqn,
+                    "file_extension" to fileExtension,
+                    "language" to containingFile?.language?.id
+                )
+            )
+        }
     }
 
     private fun findPackageTargets(
