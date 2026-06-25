@@ -37,7 +37,11 @@ class ConvertJavaToKotlinHandler(private val gateway: PsiRefactorGateway) : Brid
         val params = request.requiredParamsObject()
         val classFqn = params.optionalStringParam("class_fqn")
         val packageName = params.optionalStringParam("package_name")
-        val includeSubpackages = params.booleanParamOrDefault("include_subpackages", true)
+        val includeSubpackages = params.strictBooleanParamOrDefault(
+            key = "include_subpackages",
+            defaultValue = true,
+            operationType = request.operation["type"]
+        )
 
         if (classFqn.isNotEmpty() && packageName.isNotEmpty()) {
             throw BridgeFailure(
@@ -123,12 +127,18 @@ private fun BridgeRequest.requiredStringParam(key: String): String {
 
 private fun Map<*, *>.optionalStringParam(key: String): String = this[key]?.toString()?.trim().orEmpty()
 
-private fun Map<*, *>.booleanParamOrDefault(key: String, defaultValue: Boolean): Boolean {
+private fun Map<*, *>.strictBooleanParamOrDefault(
+    key: String,
+    defaultValue: Boolean,
+    operationType: Any?
+): Boolean {
     val rawValue = this[key] ?: return defaultValue
-    return when (rawValue) {
-        is Boolean -> rawValue
-        is String -> rawValue.equals("true", ignoreCase = true)
-        is Number -> rawValue.toInt() != 0
-        else -> defaultValue
+    if (rawValue is Boolean) {
+        return rawValue
     }
+    throw BridgeFailure(
+        code = "INVALID_PARAMETERS",
+        message = "Parameter must be a boolean.",
+        details = mapOf("key" to key, "operation_type" to operationType, "actual_type" to rawValue::class.simpleName)
+    )
 }

@@ -6,6 +6,7 @@ import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiPackage
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.GlobalSearchScope
@@ -15,6 +16,11 @@ import com.intellij.refactoring.move.moveClassesOrPackages.MoveClassesOrPackages
 import com.intellij.refactoring.rename.RenameProcessor
 
 class RealPsiRefactorGateway : PsiRefactorGateway {
+    private data class PackageConversionTargets(
+        val files: List<PsiFile>,
+        val classNames: List<String>
+    )
+
     override fun moveClass(mode: String, classFqn: String, toPackage: String): OperationOutcome {
         val project = BridgeProjectLocator.requireProject()
         val psiClass = readAction { findClass(project, classFqn) }
@@ -116,12 +122,15 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
         val targets = readAction { findPackageTargets(project, packageName, includeSubpackages) }
         if (mode == "preview") {
             val scopeSuffix = if (includeSubpackages) " (including subpackages)" else ""
+            val listedTargets = targets.classNames.take(20)
+            val truncatedCount = targets.classNames.size - listedTargets.size
             return OperationOutcome(
-                changedFiles = targets.size,
+                changedFiles = targets.files.size,
                 diffSummary = listOf(
                     "Convert Java classes under package $packageName$scopeSuffix",
-                    "Target count: ${targets.size}",
-                    "Targets: ${targets.joinToString(", ")}"
+                    "Target file count: ${targets.files.size}",
+                    "Targets: ${listedTargets.joinToString(", ")}" +
+                        if (truncatedCount > 0) ", ... (+$truncatedCount more classes)" else ""
                 ),
                 warnings = listOf(
                     "Package conversion preview is summary-only; no text diffs are provided."
@@ -160,41 +169,52 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
         project: com.intellij.openapi.project.Project,
         packageName: String,
         includeSubpackages: Boolean
-    ): List<String> {
+    ): PackageConversionTargets {
         val scope = GlobalSearchScope.projectScope(project)
         val psiPackage = JavaPsiFacade.getInstance(project).findPackage(packageName)
             ?: throw BridgeFailure(
-                code = "PACKAGE_EMPTY",
-                message = "Package does not contain convertible Java classes.",
+                code = "TARGET_NOT_FOUND",
+                message = "Package not found.",
                 details = mapOf("package_name" to packageName)
             )
-        val targets = mutableSetOf<String>()
-        collectPackageTargets(psiPackage, scope, includeSubpackages, targets)
-        if (targets.isEmpty()) {
+        val targetFiles = linkedMapOf<String, PsiFile>()
+        val targetClasses = linkedSetOf<String>()
+        collectPackageTargets(psiPackage, scope, includeSubpackages, targetFiles, targetClasses)
+        if (targetFiles.isEmpty()) {
             throw BridgeFailure(
                 code = "PACKAGE_EMPTY",
                 message = "Package does not contain convertible Java classes.",
                 details = mapOf("package_name" to packageName)
             )
         }
-        return targets.sorted()
+        return PackageConversionTargets(
+            files = targetFiles.values.toList(),
+            classNames = targetClasses.toList()
+        )
     }
 
     private fun collectPackageTargets(
         psiPackage: PsiPackage,
         scope: GlobalSearchScope,
         includeSubpackages: Boolean,
-        targets: MutableSet<String>
+        targetFiles: MutableMap<String, PsiFile>,
+        targetClasses: MutableSet<String>
     ) {
         psiPackage.getClasses(scope)
-            .filter { it.containingFile?.virtualFile?.extension?.equals("java", ignoreCase = true) == true }
-            .mapNotNull { it.qualifiedName }
-            .forEach { targets += it }
+            .forEach { psiClass ->
+                val containingFile = psiClass.containingFile ?: return@forEach
+                val virtualFile = containingFile.virtualFile ?: return@forEach
+                if (!virtualFile.extension.equals("java", ignoreCase = true)) {
+                    return@forEach
+                }
+                targetFiles.putIfAbsent(virtualFile.path, containingFile)
+                psiClass.qualifiedName?.let { targetClasses += it }
+            }
         if (!includeSubpackages) {
             return
         }
         psiPackage.getSubPackages(scope).forEach { child ->
-            collectPackageTargets(child, scope, true, targets)
+            collectPackageTargets(child, scope, true, targetFiles, targetClasses)
         }
     }
 
