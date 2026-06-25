@@ -13,6 +13,12 @@ These plans are schema-valid examples for v0 and are used for manual testing and
   - Expected executor outcome: `status=failed`
   - Typical error code: `SYMBOL_AMBIGUOUS`
   - Notes: the `rename_method` operation intentionally omits `signature` to simulate overloaded method ambiguity.
+- `plan-convert-java-to-kotlin-class.json`
+  - Target project: `android-refactor-sandbox`
+  - PSI class conversion example using `class_fqn`
+- `plan-convert-java-to-kotlin-package.json`
+  - Target project: `android-refactor-sandbox`
+  - PSI package conversion example using `package_name` + `include_subpackages`
 - `plan-sandbox-phase1.json`
   - Target project: `android-refactor-sandbox`
   - Contains the 4 core operations (`move_class`, `rename_class`, `rename_resource`, `rename_id`)

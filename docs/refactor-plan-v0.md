@@ -177,6 +177,29 @@ Refactor Plan 使用 JSON 表达，顶层结构如下：
 
 ---
 
+#### `convert_java_to_kotlin`
+
+```json
+{
+  "id": "op_convert_class_1",
+  "type": "convert_java_to_kotlin",
+  "engine": "psi",
+  "module": "app",
+  "safety_level": "medium",
+  "params": {
+    "class_fqn": "com.example.home.feed.FeedViewModel"
+  }
+}
+```
+
+参数：
+
+* `class_fqn` (required in class mode): Java class FQN to convert
+* `package_name` (required in package mode): package to scan for Java classes
+* `include_subpackages` (optional): package mode only, defaults to `true`
+
+---
+
 ### 4.2 Resource（资源语义重构）
 
 #### `rename_resource`

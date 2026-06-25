@@ -257,6 +257,50 @@
         }
       ]
     },
+    "convertJavaToKotlinTop": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTopLevelOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "convert_java_to_kotlin"
+            },
+            "engine": {
+              "const": "psi"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "class_fqn": {
+                  "$ref": "#/$defs/fqnClass"
+                },
+                "package_name": {
+                  "$ref": "#/$defs/packageName"
+                },
+                "include_subpackages": {
+                  "type": "boolean"
+                }
+              },
+              "oneOf": [
+                {
+                  "required": [
+                    "class_fqn"
+                  ]
+                },
+                {
+                  "required": [
+                    "package_name"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
     "renameResourceTop": {
       "allOf": [
         {
@@ -600,6 +644,9 @@
         },
         {
           "$ref": "#/$defs/renameFieldTop"
+        },
+        {
+          "$ref": "#/$defs/convertJavaToKotlinTop"
         },
         {
           "$ref": "#/$defs/renameResourceTop"

@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "plan_id": "plan_convert_java_to_kotlin_class",
+  "project": "android-refactor-sandbox",
+  "operations": [
+    {
+      "id": "op_convert_class_1",
+      "type": "convert_java_to_kotlin",
+      "engine": "psi",
+      "module": "app",
+      "safety_level": "medium",
+      "params": {
+        "class_fqn": "io.github.xesam.android.refactordemo.domain.feed3.FeedViewModel"
+      }
+    }
+  ]
+}
