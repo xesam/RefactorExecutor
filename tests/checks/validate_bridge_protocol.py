@@ -116,6 +116,7 @@ def main() -> int:
         },
         {
             "expected_status": "failed",
+            "expected_error_code": "INVALID_PARAMETERS",
             "version": "1.0",
             "action": "execute_operation",
             "mode": "preview",
@@ -133,7 +134,12 @@ def main() -> int:
 
     for idx, sample in enumerate(samples):
         expected_status = sample["expected_status"]
-        payload = {key: value for key, value in sample.items() if key != "expected_status"}
+        expected_error_code = sample.get("expected_error_code")
+        payload = {
+            key: value
+            for key, value in sample.items()
+            if key not in {"expected_status", "expected_error_code"}
+        }
         jsonschema.validate(payload, req_schema)
         response = _run_bridge(payload)
         jsonschema.validate(response, resp_schema)
@@ -142,6 +148,13 @@ def main() -> int:
             raise AssertionError(
                 f"sample[{idx}] expected status {expected_status!r}, got {actual_status!r}: {response}"
             )
+        if expected_error_code is not None:
+            actual_error_code = response.get("error", {}).get("code")
+            if actual_error_code != expected_error_code:
+                raise AssertionError(
+                    f"sample[{idx}] expected error code {expected_error_code!r}, "
+                    f"got {actual_error_code!r}: {response}"
+                )
         print(f"sample[{idx}] request/response valid: status={actual_status}")
 
     print("Bridge protocol validation passed.")
