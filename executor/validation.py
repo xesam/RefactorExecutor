@@ -11,6 +11,7 @@ import jsonschema
 
 
 EXPECTED_ENGINE_BY_TYPE = {
+    "convert_java_to_kotlin": "psi",
     "move_class": "psi",
     "rename_class": "psi",
     "rename_method": "psi",
@@ -134,4 +135,3 @@ def validate_plan(plan: dict[str, Any]) -> list[PlanError]:
     errors.extend(_validate_duplicate_ids(plan))
     errors.extend(_validate_engine_match(plan))
     return errors
-
