@@ -128,10 +128,70 @@ def _validate_engine_match(plan: dict[str, Any]) -> list[PlanError]:
     return issues
 
 
+def _validate_convert_java_to_kotlin(plan: dict[str, Any]) -> list[PlanError]:
+    operations = plan.get("operations", [])
+    if not isinstance(operations, list):
+        return []
+    issues: list[PlanError] = []
+
+    def check_item(item: dict[str, Any], index: int, parent: str | None = None) -> None:
+        if item.get("type") != "convert_java_to_kotlin":
+            return
+        params = item.get("params")
+        if not isinstance(params, dict):
+            return
+
+        has_class_fqn = "class_fqn" in params
+        has_package_name = "package_name" in params
+        details: dict[str, Any] = {"index": index}
+        if parent:
+            details["parent"] = parent
+
+        if has_class_fqn and has_package_name:
+            issues.append(
+                PlanError(
+                    code="INVALID_OPERATION_PARAMS",
+                    message="convert_java_to_kotlin params cannot include both class_fqn and package_name.",
+                    details=details,
+                )
+            )
+        elif not has_class_fqn and not has_package_name:
+            issues.append(
+                PlanError(
+                    code="INVALID_OPERATION_PARAMS",
+                    message="convert_java_to_kotlin params must include either class_fqn or package_name.",
+                    details=details,
+                )
+            )
+
+        if has_class_fqn and "include_subpackages" in params:
+            issues.append(
+                PlanError(
+                    code="INVALID_OPERATION_PARAMS",
+                    message="convert_java_to_kotlin params cannot include include_subpackages with class_fqn.",
+                    details=details,
+                )
+            )
+
+    for i, op in enumerate(operations):
+        if not isinstance(op, dict):
+            continue
+        check_item(op, i)
+        if op.get("type") == "composite":
+            children = op.get("params", {}).get("operations", [])
+            if isinstance(children, list):
+                parent = str(op.get("id", f"index:{i}"))
+                for ci, child in enumerate(children):
+                    if isinstance(child, dict):
+                        check_item(child, ci, parent=parent)
+    return issues
+
+
 def validate_plan(plan: dict[str, Any]) -> list[PlanError]:
     """Return validation issues. Empty list means valid."""
     errors = []
     errors.extend(_validate_schema(plan))
     errors.extend(_validate_duplicate_ids(plan))
     errors.extend(_validate_engine_match(plan))
+    errors.extend(_validate_convert_java_to_kotlin(plan))
     return errors

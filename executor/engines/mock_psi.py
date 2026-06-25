@@ -41,6 +41,28 @@ def _failed(op: dict[str, Any], code: str, message: str, details: dict[str, Any]
     }
 
 
+def _convert_java_to_kotlin_error(params: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    has_class_fqn = "class_fqn" in params
+    has_package_name = "package_name" in params
+
+    if has_class_fqn and has_package_name:
+        return (
+            "convert_java_to_kotlin params cannot include both class_fqn and package_name.",
+            {},
+        )
+    if not has_class_fqn and not has_package_name:
+        return (
+            "convert_java_to_kotlin params must include either class_fqn or package_name.",
+            {},
+        )
+    if has_class_fqn and "include_subpackages" in params:
+        return (
+            "convert_java_to_kotlin params cannot include include_subpackages with class_fqn.",
+            {},
+        )
+    return None
+
+
 class MockPsiEngine:
     """Deterministic behavior for example plans."""
 
@@ -78,6 +100,16 @@ class MockPsiEngine:
         if op_type == "rename_field":
             return _success(op, changed_files=2)
         if op_type == "convert_java_to_kotlin":
+            selector_error = _convert_java_to_kotlin_error(params)
+            if selector_error is not None:
+                message, details = selector_error
+                return _failed(
+                    op,
+                    code="INVALID_PARAMETERS",
+                    message=message,
+                    details=details,
+                )
+
             class_fqn = params.get("class_fqn")
             if isinstance(class_fqn, str) and class_fqn:
                 return _success(
@@ -87,7 +119,8 @@ class MockPsiEngine:
                 )
 
             package_name = params.get("package_name")
-            include_subpackages = bool(params.get("include_subpackages"))
+            include_subpackages = params.get("include_subpackages")
+            include_subpackages = True if include_subpackages is None else bool(include_subpackages)
             if isinstance(package_name, str) and package_name:
                 if package_name == "io.github.xesam.android.refactordemo.empty":
                     return _failed(
@@ -101,7 +134,7 @@ class MockPsiEngine:
                     op,
                     changed_files=5,
                     diff_summary=[f"Convert Java classes under package {package_name}{scope_suffix}"],
-                    warnings=["Batch conversion preview is summary-only; inspect apply output for per-file changes."],
+                    warnings=["Batch conversion preview is summary-only; mock preview does not provide per-file diffs."],
                 )
 
         return _failed(
