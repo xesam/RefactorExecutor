@@ -113,6 +113,21 @@ def main() -> int:
                     "include_subpackages": True
                 }
             }
+        },
+        {
+            "expected_status": "failed",
+            "version": "1.0",
+            "action": "execute_operation",
+            "mode": "preview",
+            "operation": {
+                "id": "op6",
+                "type": "convert_java_to_kotlin",
+                "engine": "psi",
+                "params": {
+                    "class_fqn": "io.github.xesam.android.refactordemo.domain.feed3.FeedViewModel",
+                    "include_subpackages": True
+                }
+            }
         }
     ]
 
