@@ -9,6 +9,12 @@ data class OperationOutcome(
 interface PsiRefactorGateway {
     fun moveClass(mode: String, classFqn: String, toPackage: String): OperationOutcome
     fun renameClass(mode: String, classFqn: String, newName: String): OperationOutcome
+    fun convertJavaToKotlin(
+        mode: String,
+        classFqn: String,
+        packageName: String,
+        includeSubpackages: Boolean
+    ): OperationOutcome
 }
 
 interface ResourceRefactorGateway {
@@ -30,6 +36,24 @@ class NotImplementedPsiRefactorGateway : PsiRefactorGateway {
             code = "IDE_API_UNAVAILABLE",
             message = "rename_class is not wired to IntelliJ PSI APIs yet.",
             details = mapOf("mode" to mode, "class_fqn" to classFqn, "new_name" to newName)
+        )
+    }
+
+    override fun convertJavaToKotlin(
+        mode: String,
+        classFqn: String,
+        packageName: String,
+        includeSubpackages: Boolean
+    ): OperationOutcome {
+        throw BridgeFailure(
+            code = "IDE_API_UNAVAILABLE",
+            message = "convert_java_to_kotlin is not wired to IntelliJ conversion APIs yet.",
+            details = mapOf(
+                "mode" to mode,
+                "class_fqn" to classFqn,
+                "package_name" to packageName,
+                "include_subpackages" to includeSubpackages
+            )
         )
     }
 }
@@ -56,4 +80,3 @@ class NotImplementedResourceRefactorGateway : ResourceRefactorGateway {
         )
     }
 }
-

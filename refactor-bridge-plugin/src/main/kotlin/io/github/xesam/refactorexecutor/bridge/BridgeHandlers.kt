@@ -32,6 +32,45 @@ class RenameClassHandler(private val gateway: PsiRefactorGateway) : BridgeOperat
     }
 }
 
+class ConvertJavaToKotlinHandler(private val gateway: PsiRefactorGateway) : BridgeOperationHandler {
+    override fun execute(request: BridgeRequest): BridgeResponse {
+        val params = request.requiredParamsObject()
+        val classFqn = params.optionalStringParam("class_fqn")
+        val packageName = params.optionalStringParam("package_name")
+        val includeSubpackages = params.booleanParamOrDefault("include_subpackages", true)
+
+        if (classFqn.isNotEmpty() && packageName.isNotEmpty()) {
+            throw BridgeFailure(
+                code = "INVALID_PARAMETERS",
+                message = "convert_java_to_kotlin params cannot include both class_fqn and package_name.",
+                details = mapOf("operation_type" to request.operation["type"])
+            )
+        }
+        if (classFqn.isEmpty() && packageName.isEmpty()) {
+            throw BridgeFailure(
+                code = "INVALID_PARAMETERS",
+                message = "convert_java_to_kotlin params must include either class_fqn or package_name.",
+                details = mapOf("operation_type" to request.operation["type"])
+            )
+        }
+        if (classFqn.isNotEmpty() && params.containsKey("include_subpackages")) {
+            throw BridgeFailure(
+                code = "INVALID_PARAMETERS",
+                message = "convert_java_to_kotlin params cannot include include_subpackages with class_fqn.",
+                details = mapOf("operation_type" to request.operation["type"])
+            )
+        }
+
+        val outcome = gateway.convertJavaToKotlin(request.mode, classFqn, packageName, includeSubpackages)
+        return BridgeResponse(
+            status = "succeeded",
+            changed_files = outcome.changedFiles,
+            diff_summary = outcome.diffSummary,
+            warnings = outcome.warnings
+        )
+    }
+}
+
 class RenameResourceHandler(private val gateway: ResourceRefactorGateway) : BridgeOperationHandler {
     override fun execute(request: BridgeRequest): BridgeResponse {
         val resourceType = request.requiredStringParam("resource_type")
@@ -61,12 +100,16 @@ class RenameIdHandler(private val gateway: ResourceRefactorGateway) : BridgeOper
     }
 }
 
-private fun BridgeRequest.requiredStringParam(key: String): String {
-    val params = operation["params"] as? Map<*, *> ?: throw BridgeFailure(
+private fun BridgeRequest.requiredParamsObject(): Map<*, *> {
+    return operation["params"] as? Map<*, *> ?: throw BridgeFailure(
         code = "INVALID_PARAMETERS",
         message = "Missing params object in operation.",
         details = mapOf("operation_type" to operation["type"])
     )
+}
+
+private fun BridgeRequest.requiredStringParam(key: String): String {
+    val params = requiredParamsObject()
     val value = params[key]?.toString()?.trim().orEmpty()
     if (value.isEmpty()) {
         throw BridgeFailure(
@@ -76,4 +119,16 @@ private fun BridgeRequest.requiredStringParam(key: String): String {
         )
     }
     return value
+}
+
+private fun Map<*, *>.optionalStringParam(key: String): String = this[key]?.toString()?.trim().orEmpty()
+
+private fun Map<*, *>.booleanParamOrDefault(key: String, defaultValue: Boolean): Boolean {
+    val rawValue = this[key] ?: return defaultValue
+    return when (rawValue) {
+        is Boolean -> rawValue
+        is String -> rawValue.equals("true", ignoreCase = true)
+        is Number -> rawValue.toInt() != 0
+        else -> defaultValue
+    }
 }

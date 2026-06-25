@@ -6,6 +6,7 @@ import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiPackage
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.refactoring.PackageWrapper
@@ -84,6 +85,51 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
         return OperationOutcome(changedFiles = 4)
     }
 
+    override fun convertJavaToKotlin(
+        mode: String,
+        classFqn: String,
+        packageName: String,
+        includeSubpackages: Boolean
+    ): OperationOutcome {
+        if (classFqn.isBlank() == packageName.isBlank()) {
+            throw BridgeFailure(
+                code = "INVALID_PARAMETERS",
+                message = "Exactly one of class_fqn or package_name is required.",
+                details = mapOf("class_fqn" to classFqn, "package_name" to packageName)
+            )
+        }
+
+        val project = BridgeProjectLocator.requireProject()
+        if (classFqn.isNotBlank()) {
+            val psiClass = readAction { findClass(project, classFqn) }
+            val targetFqn = psiClass.qualifiedName ?: classFqn
+            if (mode == "preview") {
+                return OperationOutcome(
+                    changedFiles = 1,
+                    diffSummary = listOf("Convert Java class to Kotlin: $targetFqn")
+                )
+            }
+            throw convertJavaToKotlinUnavailable(mode, targetFqn, "", false)
+        }
+
+        val targets = readAction { findPackageTargets(project, packageName, includeSubpackages) }
+        if (mode == "preview") {
+            val scopeSuffix = if (includeSubpackages) " (including subpackages)" else ""
+            return OperationOutcome(
+                changedFiles = targets.size,
+                diffSummary = listOf(
+                    "Convert Java classes under package $packageName$scopeSuffix",
+                    "Target count: ${targets.size}",
+                    "Targets: ${targets.joinToString(", ")}"
+                ),
+                warnings = listOf(
+                    "Package conversion preview is summary-only; no text diffs are provided."
+                )
+            )
+        }
+        throw convertJavaToKotlinUnavailable(mode, "", packageName, includeSubpackages)
+    }
+
     private fun findClass(project: com.intellij.openapi.project.Project, classFqn: String): PsiClass {
         return JavaPsiFacade.getInstance(project).findClass(classFqn, GlobalSearchScope.projectScope(project))
             ?: throw BridgeFailure(
@@ -91,6 +137,66 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
                 message = "Class not found.",
                 details = mapOf("class_fqn" to classFqn)
             )
+    }
+
+    private fun findPackageTargets(
+        project: com.intellij.openapi.project.Project,
+        packageName: String,
+        includeSubpackages: Boolean
+    ): List<String> {
+        val scope = GlobalSearchScope.projectScope(project)
+        val psiPackage = JavaPsiFacade.getInstance(project).findPackage(packageName)
+            ?: throw BridgeFailure(
+                code = "PACKAGE_EMPTY",
+                message = "Package does not contain convertible Java classes.",
+                details = mapOf("package_name" to packageName)
+            )
+        val targets = mutableSetOf<String>()
+        collectPackageTargets(psiPackage, scope, includeSubpackages, targets)
+        if (targets.isEmpty()) {
+            throw BridgeFailure(
+                code = "PACKAGE_EMPTY",
+                message = "Package does not contain convertible Java classes.",
+                details = mapOf("package_name" to packageName)
+            )
+        }
+        return targets.sorted()
+    }
+
+    private fun collectPackageTargets(
+        psiPackage: PsiPackage,
+        scope: GlobalSearchScope,
+        includeSubpackages: Boolean,
+        targets: MutableSet<String>
+    ) {
+        psiPackage.getClasses(scope)
+            .filter { it.containingFile?.virtualFile?.extension?.equals("java", ignoreCase = true) == true }
+            .mapNotNull { it.qualifiedName }
+            .forEach { targets += it }
+        if (!includeSubpackages) {
+            return
+        }
+        psiPackage.getSubPackages(scope).forEach { child ->
+            collectPackageTargets(child, scope, true, targets)
+        }
+    }
+
+    private fun convertJavaToKotlinUnavailable(
+        mode: String,
+        classFqn: String,
+        packageName: String,
+        includeSubpackages: Boolean
+    ): BridgeFailure {
+        return BridgeFailure(
+            code = "IDE_API_UNAVAILABLE",
+            message = "convert_java_to_kotlin is not wired to IntelliJ conversion APIs yet.",
+            details = mapOf(
+                "mode" to mode,
+                "class_fqn" to classFqn,
+                "package_name" to packageName,
+                "include_subpackages" to includeSubpackages
+            )
+        )
     }
 
     private fun runWriteAction(project: com.intellij.openapi.project.Project, action: () -> Unit) {

@@ -7,6 +7,7 @@ class BridgeOperationRouter(
     private val handlers: Map<String, BridgeOperationHandler> = mapOf(
         "move_class" to MoveClassHandler(psiGateway),
         "rename_class" to RenameClassHandler(psiGateway),
+        "convert_java_to_kotlin" to ConvertJavaToKotlinHandler(psiGateway),
         "rename_resource" to RenameResourceHandler(resourceGateway),
         "rename_id" to RenameIdHandler(resourceGateway)
     )
