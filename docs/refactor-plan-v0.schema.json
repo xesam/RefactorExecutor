@@ -271,29 +271,33 @@
               "const": "psi"
             },
             "params": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "class_fqn": {
-                  "$ref": "#/$defs/fqnClass"
-                },
-                "package_name": {
-                  "$ref": "#/$defs/packageName"
-                },
-                "include_subpackages": {
-                  "type": "boolean"
-                }
-              },
               "oneOf": [
                 {
+                  "type": "object",
+                  "additionalProperties": false,
                   "required": [
                     "class_fqn"
-                  ]
+                  ],
+                  "properties": {
+                    "class_fqn": {
+                      "$ref": "#/$defs/fqnClass"
+                    }
+                  }
                 },
                 {
+                  "type": "object",
+                  "additionalProperties": false,
                   "required": [
                     "package_name"
-                  ]
+                  ],
+                  "properties": {
+                    "package_name": {
+                      "$ref": "#/$defs/packageName"
+                    },
+                    "include_subpackages": {
+                      "type": "boolean"
+                    }
+                  }
                 }
               ]
             }
