@@ -28,6 +28,44 @@ def _failed(code: str, message: str, details: dict[str, Any] | None = None) -> d
     }
 
 
+def _convert_java_to_kotlin_error(params: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    has_class_fqn = "class_fqn" in params
+    has_package_name = "package_name" in params
+
+    if has_class_fqn and has_package_name:
+        return (
+            "convert_java_to_kotlin params cannot include both class_fqn and package_name.",
+            {},
+        )
+    if not has_class_fqn and not has_package_name:
+        return (
+            "convert_java_to_kotlin params must include either class_fqn or package_name.",
+            {},
+        )
+    if has_class_fqn and "include_subpackages" in params:
+        return (
+            "convert_java_to_kotlin params cannot include include_subpackages with class_fqn.",
+            {},
+        )
+    return None
+
+
+def _package_preview_targets(package_name: str, include_subpackages: bool) -> list[str]:
+    targets = [
+        f"{package_name}.FeedViewModel",
+        f"{package_name}.FeedRepository",
+        f"{package_name}.FeedStore",
+    ]
+    if include_subpackages:
+        targets.extend(
+            [
+                f"{package_name}.detail.FeedDetailViewModel",
+                f"{package_name}.detail.FeedDetailRepository",
+            ]
+        )
+    return targets
+
+
 def execute(operation: dict[str, Any]) -> dict[str, Any]:
     op_type = operation.get("type")
     params = operation.get("params", {})
@@ -56,6 +94,50 @@ def execute(operation: dict[str, Any]) -> dict[str, Any]:
         return _success(2)
     if op_type == "rename_resource":
         return _success(2)
+    if op_type == "convert_java_to_kotlin":
+        if not isinstance(params, dict):
+            return _failed(
+                "INVALID_PARAMETERS",
+                "convert_java_to_kotlin params must be an object.",
+                {"params_type": type(params).__name__},
+            )
+        selector_error = _convert_java_to_kotlin_error(params)
+        if selector_error is not None:
+            message, details = selector_error
+            return _failed("INVALID_PARAMETERS", message, details)
+
+        class_fqn = params.get("class_fqn")
+        if isinstance(class_fqn, str) and class_fqn:
+            return {
+                "status": "succeeded",
+                "changed_files": 2,
+                "diff_summary": [f"Convert Java class to Kotlin: {class_fqn}"],
+                "warnings": [],
+            }
+
+        package_name = params.get("package_name")
+        include_subpackages = params.get("include_subpackages")
+        include_subpackages = True if include_subpackages is None else bool(include_subpackages)
+        if isinstance(package_name, str) and package_name:
+            targets = _package_preview_targets(package_name, include_subpackages)
+            scope_suffix = " (including subpackages)" if include_subpackages else ""
+            return {
+                "status": "succeeded",
+                "changed_files": len(targets),
+                "diff_summary": [
+                    f"Convert Java classes under package {package_name}{scope_suffix}",
+                    f"Target count: {len(targets)}",
+                ],
+                "warnings": [
+                    "Batch conversion preview is summary-only; mock preview does not provide per-file diffs.",
+                    "Package-level conversion targets are deterministic mock data for preview flows.",
+                ],
+            }
+        return _failed(
+            "INVALID_PARAMETERS",
+            "convert_java_to_kotlin selector must be a non-empty class_fqn or package_name.",
+            {},
+        )
     if op_type == "rename_id":
         return {
             "status": "succeeded",

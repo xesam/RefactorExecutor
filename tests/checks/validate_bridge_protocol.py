@@ -41,6 +41,7 @@ def main() -> int:
 
     samples = [
         {
+            "expected_status": "succeeded",
             "version": "1.0",
             "action": "execute_operation",
             "mode": "preview",
@@ -55,6 +56,7 @@ def main() -> int:
             }
         },
         {
+            "expected_status": "failed",
             "version": "1.0",
             "action": "execute_operation",
             "mode": "preview",
@@ -69,6 +71,7 @@ def main() -> int:
             }
         },
         {
+            "expected_status": "succeeded",
             "version": "1.0",
             "action": "execute_operation",
             "mode": "apply",
@@ -81,14 +84,50 @@ def main() -> int:
                     "new_name": "tv_feed_title"
                 }
             }
+        },
+        {
+            "expected_status": "succeeded",
+            "version": "1.0",
+            "action": "execute_operation",
+            "mode": "preview",
+            "operation": {
+                "id": "op4",
+                "type": "convert_java_to_kotlin",
+                "engine": "psi",
+                "params": {
+                    "class_fqn": "io.github.xesam.android.refactordemo.domain.feed3.FeedViewModel"
+                }
+            }
+        },
+        {
+            "expected_status": "succeeded",
+            "version": "1.0",
+            "action": "execute_operation",
+            "mode": "preview",
+            "operation": {
+                "id": "op5",
+                "type": "convert_java_to_kotlin",
+                "engine": "psi",
+                "params": {
+                    "package_name": "io.github.xesam.android.refactordemo.domain.feed3",
+                    "include_subpackages": True
+                }
+            }
         }
     ]
 
-    for idx, payload in enumerate(samples):
+    for idx, sample in enumerate(samples):
+        expected_status = sample["expected_status"]
+        payload = {key: value for key, value in sample.items() if key != "expected_status"}
         jsonschema.validate(payload, req_schema)
         response = _run_bridge(payload)
         jsonschema.validate(response, resp_schema)
-        print(f"sample[{idx}] request/response valid: status={response.get('status')}")
+        actual_status = response.get("status")
+        if actual_status != expected_status:
+            raise AssertionError(
+                f"sample[{idx}] expected status {expected_status!r}, got {actual_status!r}: {response}"
+            )
+        print(f"sample[{idx}] request/response valid: status={actual_status}")
 
     print("Bridge protocol validation passed.")
     return 0
