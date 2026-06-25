@@ -150,7 +150,7 @@ def _validate_convert_java_to_kotlin(plan: dict[str, Any]) -> list[PlanError]:
         if has_class_fqn and has_package_name:
             issues.append(
                 PlanError(
-                    code="INVALID_OPERATION_PARAMS",
+                    code="INVALID_PARAMETERS",
                     message="convert_java_to_kotlin params cannot include both class_fqn and package_name.",
                     details=details,
                 )
@@ -158,7 +158,7 @@ def _validate_convert_java_to_kotlin(plan: dict[str, Any]) -> list[PlanError]:
         elif not has_class_fqn and not has_package_name:
             issues.append(
                 PlanError(
-                    code="INVALID_OPERATION_PARAMS",
+                    code="INVALID_PARAMETERS",
                     message="convert_java_to_kotlin params must include either class_fqn or package_name.",
                     details=details,
                 )
@@ -167,7 +167,7 @@ def _validate_convert_java_to_kotlin(plan: dict[str, Any]) -> list[PlanError]:
         if has_class_fqn and "include_subpackages" in params:
             issues.append(
                 PlanError(
-                    code="INVALID_OPERATION_PARAMS",
+                    code="INVALID_PARAMETERS",
                     message="convert_java_to_kotlin params cannot include include_subpackages with class_fqn.",
                     details=details,
                 )

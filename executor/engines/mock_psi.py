@@ -63,6 +63,22 @@ def _convert_java_to_kotlin_error(params: dict[str, Any]) -> tuple[str, dict[str
     return None
 
 
+def _package_preview_targets(package_name: str, include_subpackages: bool) -> list[str]:
+    targets = [
+        f"{package_name}.FeedViewModel",
+        f"{package_name}.FeedRepository",
+        f"{package_name}.FeedStore",
+    ]
+    if include_subpackages:
+        targets.extend(
+            [
+                f"{package_name}.detail.FeedDetailViewModel",
+                f"{package_name}.detail.FeedDetailRepository",
+            ]
+        )
+    return targets
+
+
 class MockPsiEngine:
     """Deterministic behavior for example plans."""
 
@@ -129,12 +145,20 @@ class MockPsiEngine:
                         message="Package does not contain convertible Java classes.",
                         details={"package_name": package_name},
                     )
+                targets = _package_preview_targets(package_name, include_subpackages)
                 scope_suffix = " (including subpackages)" if include_subpackages else ""
                 return _success(
                     op,
-                    changed_files=5,
-                    diff_summary=[f"Convert Java classes under package {package_name}{scope_suffix}"],
-                    warnings=["Batch conversion preview is summary-only; mock preview does not provide per-file diffs."],
+                    changed_files=len(targets),
+                    diff_summary=[
+                        f"Convert Java classes under package {package_name}{scope_suffix}",
+                        f"Target count: {len(targets)}",
+                        f"Targets: {', '.join(targets)}",
+                    ],
+                    warnings=[
+                        "Batch conversion preview is summary-only; mock preview does not provide per-file diffs.",
+                        "Package-level conversion targets are deterministic mock data for preview flows.",
+                    ],
                 )
 
         return _failed(
