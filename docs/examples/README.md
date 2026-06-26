@@ -1,6 +1,6 @@
 # Refactor Plan Examples
 
-These plans are schema-valid examples for v0 first, and they are also used as inputs for manual testing and integration once executor and bridge support exists for the referenced operation types.
+These plans are schema-valid examples for v0 first, and they are also used as inputs for manual testing and integration for the referenced operation types that are currently implemented.
 
 ## Files
 
@@ -16,11 +16,12 @@ These plans are schema-valid examples for v0 first, and they are also used as in
 - `plan-convert-java-to-kotlin-class.json`
   - Target project: `android-refactor-sandbox`
   - Schema-valid PSI class conversion example using `class_fqn`
-  - End-to-end execution depends on later executor/bridge support for `convert_java_to_kotlin`
+  - Executor validation, mock preview, and bridge preview support are implemented for `convert_java_to_kotlin`
 - `plan-convert-java-to-kotlin-package.json`
   - Target project: `android-refactor-sandbox`
   - Schema-valid PSI package conversion example using `package_name` + `include_subpackages`
-  - End-to-end execution depends on later executor/bridge support for `convert_java_to_kotlin`
+  - `include_subpackages` defaults to `true`
+  - Executor validation, mock preview, and bridge preview support are implemented for `convert_java_to_kotlin`
 - `plan-sandbox-phase1.json`
   - Target project: `android-refactor-sandbox`
   - Contains the 4 core operations (`move_class`, `rename_class`, `rename_resource`, `rename_id`)

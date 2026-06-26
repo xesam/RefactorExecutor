@@ -196,7 +196,7 @@ Refactor Plan 使用 JSON 表达，顶层结构如下：
 
 * `class_fqn` (required in class mode): Java class FQN to convert
 * `package_name` (required in package mode): package to scan for Java classes
-* `include_subpackages` (optional): package mode only; use it to express whether subpackages should be included when executor support is added
+* `include_subpackages` (optional): package mode only; controls whether subpackages are included, defaults to `true`
 
 ---
 
