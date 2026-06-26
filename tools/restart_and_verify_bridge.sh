@@ -9,7 +9,6 @@ RETRIES="40"
 DRY_RUN="false"
 
 SMOKE_CLASS_FQN="io.github.xesam.android.refactordemo.domain.feed3.FeedViewModel"
-SMOKE_NEW_NAME="FeedViewModelX"
 
 usage() {
   cat <<'EOF'
@@ -99,7 +98,7 @@ while true; do
 done
 
 request="$(cat <<EOF
-{"version":"1.0","action":"execute_operation","mode":"preview","operation":{"id":"smoke","type":"rename_class","engine":"psi","params":{"class_fqn":"$SMOKE_CLASS_FQN","new_name":"$SMOKE_NEW_NAME"}}}
+{"version":"1.0","action":"execute_operation","mode":"preview","operation":{"id":"smoke","type":"convert_java_to_kotlin","engine":"psi","params":{"class_fqn":"$SMOKE_CLASS_FQN"}}}
 EOF
 )"
 
@@ -124,6 +123,11 @@ except json.JSONDecodeError as exc:
 status = data.get("status")
 if status != "succeeded":
     print(f"Daemon smoke failed, status={status}, payload={data}", file=sys.stderr)
+    raise SystemExit(1)
+
+diff_summary = data.get("diff_summary") or []
+if not any("Convert Java class to Kotlin:" in item for item in diff_summary):
+    print(f"Daemon smoke did not exercise convert_java_to_kotlin preview, payload={data}", file=sys.stderr)
     raise SystemExit(1)
 
 print("Bridge daemon smoke check passed.")

@@ -17,7 +17,7 @@ Usage:
   tests/checks/verify_executor_endpoint.sh [options]
 
 Options:
-  --plan <path>         Refactor plan path (default: auto-generate from sandbox FeedViewModel.java)
+  --plan <path>         Refactor plan path (default: auto-generate convert_java_to_kotlin preview plan from sandbox FeedViewModel.java)
   --host <host>         endpoint host (default: 127.0.0.1)
   --port <port>         endpoint port (default: 17321)
   --mode <mode>         executor mode: preview|apply (default: preview)
@@ -109,32 +109,29 @@ if [[ -z "$PLAN_PATH" ]]; then
   PACKAGE_NAME="$(echo "$PACKAGE_LINE" | sed -E 's/^package[[:space:]]+([^;]+);$/\1/' | tr -d '[:space:]')"
   CLASS_NAME="$(basename "$FEED_VM_FILE" .java)"
   CLASS_FQN="${PACKAGE_NAME}.${CLASS_NAME}"
-  TARGET_NAME="${CLASS_NAME}Preview$(date +%s)"
   AUTO_PLAN_FILE="/tmp/refactor-executor-auto-preview-plan.json"
 
-  python3 - <<'PY' "$AUTO_PLAN_FILE" "$CLASS_FQN" "$TARGET_NAME"
+  python3 - <<'PY' "$AUTO_PLAN_FILE" "$CLASS_FQN"
 import json
 import sys
 from pathlib import Path
 
 plan_file = Path(sys.argv[1])
 class_fqn = sys.argv[2]
-new_name = sys.argv[3]
 
 plan = {
     "version": "1.0",
-    "plan_id": "plan_auto_executor_preview_smoke",
+    "plan_id": "plan_auto_convert_java_to_kotlin_preview_smoke",
     "project": "android-refactor-sandbox",
     "operations": [
         {
             "id": "op1",
-            "type": "rename_class",
+            "type": "convert_java_to_kotlin",
             "engine": "psi",
             "module": "app",
-            "safety_level": "safe",
+            "safety_level": "medium",
             "params": {
                 "class_fqn": class_fqn,
-                "new_name": new_name,
             },
         }
     ],
@@ -167,6 +164,21 @@ data = json.loads(path.read_text(encoding="utf-8"))
 status = data.get("status")
 if status != "succeeded":
     print(f"Executor E2E failed, status={status}, output={data}", file=sys.stderr)
+    raise SystemExit(1)
+
+operations = data.get("operations") or []
+if len(operations) != 1:
+    print(f"Executor E2E expected exactly one operation, output={data}", file=sys.stderr)
+    raise SystemExit(1)
+
+operation = operations[0]
+if operation.get("type") != "convert_java_to_kotlin":
+    print(f"Executor E2E ran unexpected operation type={operation.get('type')}, output={data}", file=sys.stderr)
+    raise SystemExit(1)
+
+diff_summary = operation.get("diff_summary") or []
+if not any("Convert Java class to Kotlin:" in item for item in diff_summary):
+    print(f"Executor E2E missing convert_java_to_kotlin preview summary, output={data}", file=sys.stderr)
     raise SystemExit(1)
 
 print(f"Executor E2E passed: {path}")

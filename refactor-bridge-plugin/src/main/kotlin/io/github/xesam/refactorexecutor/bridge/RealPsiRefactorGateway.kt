@@ -152,6 +152,17 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
     private fun requireJavaConvertibleClass(psiClass: PsiClass, classFqn: String) {
         val containingFile = psiClass.containingFile
         val fileExtension = containingFile?.virtualFile?.extension
+        if (isKotlinSourceFile(containingFile, fileExtension)) {
+            throw BridgeFailure(
+                code = "TARGET_ALREADY_KOTLIN",
+                message = "Class is already backed by a Kotlin source file.",
+                details = mapOf(
+                    "class_fqn" to classFqn,
+                    "file_extension" to fileExtension,
+                    "language" to containingFile?.language?.id
+                )
+            )
+        }
         if (!fileExtension.equals("java", ignoreCase = true)) {
             throw BridgeFailure(
                 code = "TARGET_NOT_JAVA",
@@ -179,8 +190,22 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
             )
         val targetFiles = linkedMapOf<String, PsiFile>()
         val targetClasses = linkedSetOf<String>()
-        collectPackageTargets(psiPackage, scope, includeSubpackages, targetFiles, targetClasses)
+        val kotlinClasses = linkedSetOf<String>()
+        collectPackageTargets(psiPackage, scope, includeSubpackages, targetFiles, targetClasses, kotlinClasses)
         if (targetFiles.isEmpty()) {
+            if (kotlinClasses.isNotEmpty()) {
+                val listedKotlinTargets = kotlinClasses.toList().sorted()
+                throw BridgeFailure(
+                    code = "TARGET_ALREADY_KOTLIN",
+                    message = "Package already contains Kotlin classes and no convertible Java classes were found.",
+                    details = mapOf(
+                        "package_name" to packageName,
+                        "include_subpackages" to includeSubpackages,
+                        "kotlin_target_count" to listedKotlinTargets.size,
+                        "kotlin_targets" to listedKotlinTargets.take(20)
+                    )
+                )
+            }
             throw BridgeFailure(
                 code = "PACKAGE_EMPTY",
                 message = "Package does not contain convertible Java classes.",
@@ -198,13 +223,18 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
         scope: GlobalSearchScope,
         includeSubpackages: Boolean,
         targetFiles: MutableMap<String, PsiFile>,
-        targetClasses: MutableSet<String>
+        targetClasses: MutableSet<String>,
+        kotlinClasses: MutableSet<String>
     ) {
         psiPackage.getClasses(scope)
             .sortedBy { it.qualifiedName ?: it.name ?: "" }
             .forEach { psiClass ->
                 val containingFile = psiClass.containingFile ?: return@forEach
                 val virtualFile = containingFile.virtualFile ?: return@forEach
+                if (isKotlinSourceFile(containingFile, virtualFile.extension)) {
+                    psiClass.qualifiedName?.let { kotlinClasses += it }
+                    return@forEach
+                }
                 if (!virtualFile.extension.equals("java", ignoreCase = true)) {
                     return@forEach
                 }
@@ -217,8 +247,13 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
         psiPackage.getSubPackages(scope)
             .sortedBy { it.qualifiedName }
             .forEach { child ->
-            collectPackageTargets(child, scope, true, targetFiles, targetClasses)
+            collectPackageTargets(child, scope, true, targetFiles, targetClasses, kotlinClasses)
         }
+    }
+
+    private fun isKotlinSourceFile(file: PsiFile?, fileExtension: String?): Boolean {
+        return fileExtension.equals("kt", ignoreCase = true) ||
+            file?.language?.id.equals("kotlin", ignoreCase = true)
     }
 
     private fun convertJavaToKotlinUnavailable(
