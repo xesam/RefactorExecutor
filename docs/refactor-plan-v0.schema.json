@@ -114,6 +114,37 @@
         }
       }
     },
+    "convertJavaToKotlinParams": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "class_fqn"
+          ],
+          "properties": {
+            "class_fqn": {
+              "$ref": "#/$defs/fqnClass"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "package_name"
+          ],
+          "properties": {
+            "package_name": {
+              "$ref": "#/$defs/packageName"
+            },
+            "include_subpackages": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
     "moveClassTop": {
       "allOf": [
         {
@@ -271,35 +302,7 @@
               "const": "psi"
             },
             "params": {
-              "oneOf": [
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "class_fqn"
-                  ],
-                  "properties": {
-                    "class_fqn": {
-                      "$ref": "#/$defs/fqnClass"
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "package_name"
-                  ],
-                  "properties": {
-                    "package_name": {
-                      "$ref": "#/$defs/packageName"
-                    },
-                    "include_subpackages": {
-                      "type": "boolean"
-                    }
-                  }
-                }
-              ]
+              "$ref": "#/$defs/convertJavaToKotlinParams"
             }
           }
         }
@@ -523,6 +526,26 @@
         }
       ]
     },
+    "convertJavaToKotlinChild": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseChildOperation"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "convert_java_to_kotlin"
+            },
+            "engine": {
+              "const": "psi"
+            },
+            "params": {
+              "$ref": "#/$defs/convertJavaToKotlinParams"
+            }
+          }
+        }
+      ]
+    },
     "renameResourceChild": {
       "allOf": [
         {
@@ -676,6 +699,9 @@
         },
         {
           "$ref": "#/$defs/renameFieldChild"
+        },
+        {
+          "$ref": "#/$defs/convertJavaToKotlinChild"
         },
         {
           "$ref": "#/$defs/renameResourceChild"
