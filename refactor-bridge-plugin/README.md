@@ -20,7 +20,7 @@ IDE 侧插件，负责把 Refactor Plan 的单个操作映射到 Android Studio 
 
 - `class_fqn`：单个 Java 类
 - `package_name`：包级转换
-- `include_subpackages`：仅 `package_name` 模式有效
+- `include_subpackages`：仅 `package_name` 模式有效，默认 `true`
 
 当前实现状态：
 

@@ -123,7 +123,7 @@ Refactor Plan 使用 JSON，基础结构如下：
 - `convert_java_to_kotlin`（engine=`psi`）
   - `class_fqn`：单类转换目标
   - `package_name`：包级转换目标
-  - `include_subpackages`：仅包级模式可用；控制是否包含子包
+  - `include_subpackages`：仅包级模式可用；控制是否包含子包，默认 `true`
   - 当前状态：Plan DSL、校验、mock executor、bridge 路由与 preview 已支持；真实 IntelliJ bridge 的 apply 仍返回 `IDE_API_UNAVAILABLE`
 - `rename_resource`（engine=`resource`）
   - `resource_type`：`layout` / `drawable` / `string`
@@ -170,7 +170,7 @@ bin/refactor-executor preview docs/examples/plan-convert-java-to-kotlin-package.
 
 - `class_fqn`：转换单个 Java 类
 - `package_name`：转换一个包下的 Java 类
-- `include_subpackages`：仅 `package_name` 模式有效，用于控制是否包含子包
+- `include_subpackages`：仅 `package_name` 模式有效，用于控制是否包含子包，默认 `true`
 
 当前实现状态与命令行为保持一致：
 
