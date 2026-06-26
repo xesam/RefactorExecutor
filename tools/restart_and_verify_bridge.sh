@@ -7,6 +7,7 @@ PORT="17321"
 WAIT_SECONDS="20"
 RETRIES="40"
 DRY_RUN="false"
+PROJECT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/android-refactor-sandbox"
 
 SMOKE_CLASS_FQN="io.github.xesam.android.refactordemo.domain.feed3.FeedViewModel"
 
@@ -23,6 +24,7 @@ Options:
   --port <port>             bridge port (default: 17321)
   --wait-seconds <seconds>  initial wait after IDE launch (default: 20)
   --retries <count>         connect retries after wait (default: 40)
+  --project-path <path>     project to open before smoke check (default: ./android-refactor-sandbox)
   --dry-run                 print planned actions only
 EOF
 }
@@ -49,6 +51,10 @@ while [[ $# -gt 0 ]]; do
       RETRIES="$2"
       shift 2
       ;;
+    --project-path)
+      PROJECT_PATH="$2"
+      shift 2
+      ;;
     --dry-run)
       DRY_RUN="true"
       shift
@@ -69,6 +75,7 @@ echo "App: $APP_NAME"
 echo "Bridge endpoint: $HOST:$PORT"
 echo "Wait seconds: $WAIT_SECONDS"
 echo "Retries: $RETRIES"
+echo "Project path: $PROJECT_PATH"
 
 if [[ "$DRY_RUN" == "true" ]]; then
   echo "[dry-run] would quit + reopen IDE, then validate daemon."
@@ -81,6 +88,10 @@ sleep 2
 pkill -f "$APP_NAME" >/dev/null 2>&1 || true
 sleep 1
 open -a "$APP_NAME"
+if [[ -d "$PROJECT_PATH" ]]; then
+  sleep 2
+  open -a "$APP_NAME" "$PROJECT_PATH"
+fi
 
 sleep "$WAIT_SECONDS"
 
@@ -102,10 +113,11 @@ request="$(cat <<EOF
 EOF
 )"
 
-response="$(printf '%s\n' "$request" | nc "$HOST" "$PORT" | tr -d '\r')"
-echo "Smoke response: $response"
-
-python3 - <<'PY' "$response"
+attempt=1
+while true; do
+  response="$(printf '%s\n' "$request" | nc "$HOST" "$PORT" | tr -d '\r')"
+  echo "Smoke response: $response"
+  if python3 - <<'PY' "$response"
 import json
 import sys
 
@@ -132,3 +144,14 @@ if not any("Convert Java class to Kotlin:" in item for item in diff_summary):
 
 print("Bridge daemon smoke check passed.")
 PY
+  then
+    break
+  fi
+
+  if [[ "$attempt" -ge "$RETRIES" ]]; then
+    echo "Bridge daemon smoke did not pass after retries." >&2
+    exit 1
+  fi
+  attempt=$((attempt + 1))
+  sleep 2
+done

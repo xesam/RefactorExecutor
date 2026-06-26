@@ -1,11 +1,16 @@
 package io.github.xesam.refactorexecutor.bridge
 
+import com.intellij.ide.impl.ProjectUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 
 object BridgeProjectLocator {
     fun requireProject(): Project {
-        val project = ProjectManager.getInstance().openProjects.firstOrNull { !it.isDisposed }
+        val activeProject = ProjectUtil.getActiveProject()
+        val project = when {
+            activeProject != null && !activeProject.isDisposed -> activeProject
+            else -> ProjectManager.getInstance().openProjects.lastOrNull { !it.isDisposed }
+        }
         if (project == null) {
             throw BridgeFailure(
                 code = "IDE_API_UNAVAILABLE",
@@ -15,4 +20,3 @@ object BridgeProjectLocator {
         return project
     }
 }
-

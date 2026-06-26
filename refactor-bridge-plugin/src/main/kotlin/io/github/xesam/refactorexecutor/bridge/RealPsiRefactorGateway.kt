@@ -3,6 +3,7 @@ package io.github.xesam.refactorexecutor.bridge
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiClass
@@ -23,7 +24,7 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
 
     override fun moveClass(mode: String, classFqn: String, toPackage: String): OperationOutcome {
         val project = BridgeProjectLocator.requireProject()
-        val psiClass = readAction { findClass(project, classFqn) }
+        val psiClass = readAction(project) { findClass(project, classFqn) }
         if (mode == "preview") {
             return OperationOutcome(changedFiles = 3)
         }
@@ -59,10 +60,10 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
 
     override fun renameClass(mode: String, classFqn: String, newName: String): OperationOutcome {
         val project = BridgeProjectLocator.requireProject()
-        val psiClass = readAction { findClass(project, classFqn) }
+        val psiClass = readAction(project) { findClass(project, classFqn) }
         val containingClassPackage = classFqn.substringBeforeLast('.', "")
         if (containingClassPackage.isNotEmpty()) {
-            val conflict = readAction {
+            val conflict = readAction(project) {
                 JavaPsiFacade.getInstance(project)
                     .findClass("$containingClassPackage.$newName", GlobalSearchScope.projectScope(project))
             }
@@ -107,8 +108,8 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
 
         val project = BridgeProjectLocator.requireProject()
         if (classFqn.isNotBlank()) {
-            val psiClass = readAction { findClass(project, classFqn) }
-            readAction { requireJavaConvertibleClass(psiClass, classFqn) }
+            val psiClass = readAction(project) { findClass(project, classFqn) }
+            readAction(project) { requireJavaConvertibleClass(psiClass, classFqn) }
             val targetFqn = psiClass.qualifiedName ?: classFqn
             if (mode == "preview") {
                 return OperationOutcome(
@@ -119,7 +120,7 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
             throw convertJavaToKotlinUnavailable(mode, targetFqn, "", false)
         }
 
-        val targets = readAction { findPackageTargets(project, packageName, includeSubpackages) }
+        val targets = readAction(project) { findPackageTargets(project, packageName, includeSubpackages) }
         if (mode == "preview") {
             val scopeSuffix = if (includeSubpackages) " (including subpackages)" else ""
             val listedTargets = targets.classNames.take(20)
@@ -282,5 +283,11 @@ class RealPsiRefactorGateway : PsiRefactorGateway {
         }
     }
 
-    private fun <T> readAction(action: () -> T): T = ReadAction.compute<T, RuntimeException> { action() }
+    private fun <T> readAction(project: com.intellij.openapi.project.Project, action: () -> T): T {
+        return DumbService.getInstance(project).runReadActionInSmartMode(
+            com.intellij.openapi.util.Computable<T> {
+                ReadAction.compute<T, RuntimeException> { action() }
+            }
+        )
+    }
 }
