@@ -1,0 +1,10 @@
+<idea-plugin>
+    <!--
+      Optional descriptor loaded only when the Kotlin plugin (org.jetbrains.kotlin)
+      is present. RealPsiRefactorGateway resolves the "Convert Java to Kotlin"
+      action by id at runtime, so no Kotlin-specific extensions are registered here;
+      this descriptor exists to declare the optional dependency without forcing the
+      Kotlin plugin to be installed. When the Kotlin plugin is absent, conversion
+      degrades to IDE_API_UNAVAILABLE.
+    -->
+</idea-plugin>

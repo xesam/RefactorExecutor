@@ -26,7 +26,7 @@ IDE 侧插件，负责把 Refactor Plan 的单个操作映射到 Android Studio 
 
 - bridge 请求校验与路由：已支持
 - IntelliJ bridge `preview`：已支持
-- IntelliJ bridge `apply`：仍为占位实现，返回 `IDE_API_UNAVAILABLE`
+- IntelliJ bridge `apply`：通过 Kotlin 插件 `Kotlin.JavaToKotlin` action 驱动（`plugin.xml` 已将 `org.jetbrains.kotlin` 声明为可选依赖）。需 IDE 已启用 Kotlin 插件；未安装/禁用或转换未生成 `.kt` 文件时返回 `IDE_API_UNAVAILABLE`。`move_class`/`rename_class` 的 apply 通过 `BulkFileListener` 采集真实变更文件数（`changed_files`），而非固定常量。
 
 ## IDE 动作
 

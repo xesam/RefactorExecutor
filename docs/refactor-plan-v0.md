@@ -151,6 +151,8 @@ Refactor Plan 使用 JSON 表达，顶层结构如下：
 * `new_name` (required): 新方法名
 * `signature` (optional): 方法签名，用于重载消歧
 
+实现状态：Plan DSL、校验与 mock executor 已支持（用于演示重载消歧失败等流程，见 `docs/examples/plan-composite-failure-ambiguous-method.json`）；真实 IntelliJ bridge 尚未接入处理器，经 bridge 执行时返回 `UNSUPPORTED_OPERATION`。
+
 ---
 
 #### `rename_field`
@@ -175,6 +177,8 @@ Refactor Plan 使用 JSON 表达，顶层结构如下：
 * `field_name` (required): 旧字段名
 * `new_name` (required): 新字段名
 
+实现状态：与 `rename_method` 相同——Plan DSL、校验与 mock executor 已支持；真实 IntelliJ bridge 尚未接入处理器，经 bridge 执行时返回 `UNSUPPORTED_OPERATION`。
+
 ---
 
 #### `convert_java_to_kotlin`
@@ -197,6 +201,8 @@ Refactor Plan 使用 JSON 表达，顶层结构如下：
 * `class_fqn` (required in class mode): Java class FQN to convert
 * `package_name` (required in package mode): package to scan for Java classes
 * `include_subpackages` (optional): package mode only; controls whether subpackages are included, defaults to `true`
+
+实现状态：Plan DSL、校验、mock executor、bridge 路由、preview 与真实 IntelliJ bridge 的 apply 均已支持。apply 通过 Kotlin 插件的 `Kotlin.JavaToKotlin` action 驱动（`plugin.xml` 已将 `org.jetbrains.kotlin` 声明为可选依赖）；Kotlin 插件未安装/禁用时 apply 返回 `IDE_API_UNAVAILABLE`，转换未生成 `.kt` 文件时亦同。该 action 可能在 IDE 内弹交互确认框，适合交互式 IDE 下经 daemon 触发。
 
 ---
 

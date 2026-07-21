@@ -124,7 +124,7 @@ Refactor Plan 使用 JSON，基础结构如下：
   - `class_fqn`：单类转换目标
   - `package_name`：包级转换目标
   - `include_subpackages`：仅包级模式可用；控制是否包含子包，默认 `true`
-  - 当前状态：Plan DSL、校验、mock executor、bridge 路由与 preview 已支持；真实 IntelliJ bridge 的 apply 仍返回 `IDE_API_UNAVAILABLE`
+  - 当前状态：Plan DSL、校验、mock executor、bridge 路由、preview 与真实 IntelliJ bridge 的 apply 均已支持。apply 通过 Kotlin 插件的 "Convert Java to Kotlin" action（action id `Kotlin.JavaToKotlin`）驱动，需 IDE 已安装/启用 Kotlin 插件（已在 `plugin.xml` 声明为可选依赖 `org.jetbrains.kotlin`）；未安装时 apply 返回 `IDE_API_UNAVAILABLE`。注意：该 action 可能在 IDE 内弹交互确认框，更适合交互式 IDE（而非完全 headless）下经 daemon 触发。
 - `rename_resource`（engine=`resource`）
   - `resource_type`：`layout` / `drawable` / `string`
   - `old_name`：旧资源名
@@ -177,7 +177,7 @@ bin/refactor-executor preview docs/examples/plan-convert-java-to-kotlin-package.
 - `validate`：支持
 - `preview --engine mock`：支持 class/package 两种模式
 - JetBrains bridge `preview`：支持路由与预览摘要
-- JetBrains bridge `apply`：真实 IntelliJ Java-to-Kotlin API 尚未接入，返回 `IDE_API_UNAVAILABLE`
+- JetBrains bridge `apply`：通过 Kotlin 插件 `Kotlin.JavaToKotlin` action 驱动，需 IDE 已启用 Kotlin 插件（可选依赖）；未启用或转换未生成 `.kt` 文件时返回 `IDE_API_UNAVAILABLE`
 
 #### B. 内联 JSON 输入（`--plan-json`）
 
